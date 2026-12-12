@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Crawl Sheet">
+<meta name="theme-color" content="#120c1c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>Crawl Sheet</title>
+<style>
+:root{--bg:#120c1c;--card:#1e1530;--card2:#2b1f45;--line:#3d2d5e;--ink:#f1e9ff;--dim:#9b8dba;--gold:#ffcf3f;--pink:#ff3fa4;--cyan:#3fe0ff;--red:#ff4d5e;--green:#59f08a;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+input,textarea{-webkit-user-select:text;user-select:text;font:inherit;color:var(--ink)}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:2px solid var(--line);background:var(--card)}
+header .who{flex:1;min-width:0;font-weight:900;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic;color:var(--gold);text-shadow:2px 2px 0 var(--pink)}
+header .sub{display:block;font-size:12px;font-weight:600;color:var(--dim);font-style:normal;text-shadow:none}
+.ib{border:none;background:var(--card2);border-radius:10px;padding:8px 10px;font-weight:800}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 12px 110px}
+nav{display:flex;background:var(--card);border-top:2px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:none;background:none;padding:8px 0 7px;font-size:11px;font-weight:700;color:var(--dim)}
+nav button b{display:block;font-size:21px;line-height:1.1}
+nav button.on{color:var(--gold)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);display:flex;justify-content:space-between;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+label.f{display:block;font-size:11px;color:var(--dim);font-weight:600}
+.in{display:block;width:100%;margin-top:3px;padding:9px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);font-size:16px}
+.in:focus{outline:none;border-color:var(--cyan)}
+textarea.in{min-height:55vh;resize:vertical;line-height:1.45}
+.btn{border:2px solid var(--line);background:var(--card2);border-radius:11px;padding:9px 12px;font-weight:800;font-size:14px}
+.btn.hot{background:linear-gradient(135deg,var(--pink),#9b3fff);border-color:transparent}
+.btn.gold{background:linear-gradient(135deg,#ffcf3f,#ff8a3f);color:#2a1500;border-color:transparent}
+.btn.red{background:#4a1520;border-color:#7a2535}
+.btn.w{width:100%;margin-top:8px}
+.row{display:flex;gap:8px;align-items:center}
+.row>.grow{flex:1;min-width:0}
+/* HP */
+.hpbig{display:flex;align-items:baseline;justify-content:center;gap:6px;font-weight:900}
+.hpbig .c{font-size:48px;line-height:1}
+.hpbig .m{font-size:20px;color:var(--dim)}
+.hpbig .t{font-size:16px;color:var(--cyan)}
+.bar{height:10px;border-radius:6px;background:#000;overflow:hidden;margin:8px 0;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff3f5e,#ff8a5e)}
+.step{display:flex;align-items:center;justify-content:space-between;background:var(--bg);border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.step button{border:none;background:var(--card2);width:40px;height:40px;font-size:20px;font-weight:900}
+.step input{width:100%;border:none;background:none;text-align:center;font-size:18px;font-weight:800;padding:0}
+.step input:focus{outline:none}
+/* stats */
+.stat{background:var(--card2);border-radius:14px;padding:8px 6px;text-align:center;position:relative}
+.stat .l{font-size:12px;font-weight:800;color:var(--dim);letter-spacing:.08em}
+.stat .mod{font-size:30px;font-weight:900;line-height:1.1;padding:2px 0}
+.stat input{width:56px;text-align:center;border:2px solid var(--line);background:var(--bg);border-radius:8px;font-weight:800;font-size:16px;padding:3px}
+.mini{background:var(--card2);border-radius:12px;padding:8px;text-align:center}
+.mini .l{font-size:11px;color:var(--dim);font-weight:700}
+.mini .v{font-size:22px;font-weight:900}
+.mini input{width:100%;text-align:center;border:none;background:none;font-size:22px;font-weight:900;padding:0}
+.mini input:focus{outline:none}
+/* lists */
+.tag{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--card2);border-radius:10px;margin:5px 0}
+.tag .x{margin-left:auto;border:none;background:none;color:var(--dim);font-size:18px;padding:0 4px}
+.tag.plus{border-left:4px solid var(--green)}.tag.minus{border-left:4px solid var(--red)}.tag.hob{border-left:4px solid var(--cyan)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:6px 10px;border-radius:999px;border:2px solid var(--line);background:var(--bg);font-size:13px;font-weight:700}
+.chip.on{border-color:var(--red);background:#3a1520;color:#ffb3bd}
+.skill{display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid var(--line)}
+.skill:last-child{border:none}
+.dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--dim);flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;background:none;padding:0}
+.dot.p1{background:var(--cyan);border-color:var(--cyan);color:#000}
+.dot.p2{background:var(--gold);border-color:var(--gold);color:#000}
+.skill .n{flex:1}.skill .n small{color:var(--dim);margin-left:4px}
+.skill .b{font-weight:900;font-size:17px;min-width:36px;text-align:right}
+.item{background:var(--card2);border-radius:12px;padding:8px;margin:6px 0}
+.item .top{display:flex;gap:6px;align-items:center}
+.item .nm{flex:1;min-width:0;border:none;background:none;font-weight:800;font-size:16px;padding:4px 2px}
+.item .nm:focus{outline:none;background:var(--bg);border-radius:6px}
+.item .note{width:100%;border:none;background:none;color:var(--dim);font-size:13px;padding:2px}
+.item .note:focus{outline:none;background:var(--bg);border-radius:6px;color:var(--ink)}
+.qty{display:flex;align-items:center;gap:2px}
+.qty button{width:30px;height:30px;border:none;border-radius:8px;background:var(--bg);font-weight:900}
+.qty span{min-width:26px;text-align:center;font-weight:800}
+.star{border:none;background:none;font-size:20px;padding:0 2px;opacity:.35}.star.on{opacity:1}
+.pips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.pip{width:26px;height:26px;border-radius:7px;border:2px solid var(--pink);background:none;padding:0}
+.pip.on{background:var(--pink)}
+/* show tab */
+.counter{text-align:center}
+.counter .v{font-size:40px;font-weight:900;color:var(--gold);text-shadow:2px 2px 0 var(--pink);line-height:1.1}
+.counter .l{font-size:12px;color:var(--dim);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.quick{display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap}
+.quick button{padding:6px 10px;border-radius:9px;border:none;background:var(--card2);font-weight:800;font-size:13px}
+.ach{background:linear-gradient(135deg,#2a1240,#3a1245);border:2px solid #5a2a6a;border-radius:12px;padding:10px;margin:8px 0}
+.ach .t{font-weight:900;color:var(--gold)}
+.ach .d{font-size:13px;margin-top:2px}
+.ach .m{font-size:11px;color:var(--dim);margin-top:4px;display:flex;justify-content:space-between}
+.box{display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:12px;padding:8px 10px;margin:6px 0}
+.box .e{font-size:30px}.box .n{flex:1;min-width:0}.box .n small{display:block;color:var(--dim)}
+.box.opened{opacity:.6}
+.seg{display:flex;background:var(--bg);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;border:none;background:none;border-radius:8px;padding:7px 4px;font-weight:800;font-size:13px;color:var(--dim)}
+.seg button.on{background:var(--card2);color:var(--ink)}
+.ds{display:flex;gap:6px}.ds button{flex:1}
+/* fab, toast, modal */
+#fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--pink),#9b3fff);font-size:30px;box-shadow:0 6px 20px rgba(255,63,164,.5);z-index:10}
+#roll{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:30;display:none;justify-content:center}
+#roll.on{display:flex;animation:rin .3s ease-out}
+@keyframes rin{from{transform:translateY(-30px);opacity:0}}
+#roll .rc{width:100%;max-width:440px;background:var(--card);border:2px solid var(--cyan);border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+#roll .rc.crit{border-color:var(--gold);background:linear-gradient(135deg,#3a2a10,#2a1240)}
+#roll .rc.fail{border-color:var(--red);background:linear-gradient(135deg,#3a1018,#1e1530)}
+#roll .lbl{font-size:12px;color:var(--dim);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+#roll .tot{font-size:44px;font-weight:900;line-height:1.05}
+#roll .det{font-family:var(--mono);font-size:12px;color:var(--dim)}
+#roll .msg{font-weight:900;color:var(--gold)}
+#modal{position:fixed;inset:0;background:rgba(5,2,10,.75);display:none;align-items:flex-end;justify-content:center;z-index:20}
+#modal.on{display:flex}
+#mbox{width:100%;max-width:540px;max-height:90%;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--card);border:2px solid var(--line);border-bottom:none;border-radius:20px 20px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom));animation:mup .22s ease-out}
+@keyframes mup{from{transform:translateY(40px);opacity:.4}}
+#mbox h2{margin:0 0 12px;font-size:21px}
+.close{float:right;border:none;background:none;font-size:24px;color:var(--dim);margin:-6px -4px 0 0}
+.dice{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dice button{padding:14px 0;border-radius:12px;border:none;background:var(--card2);font-weight:900;font-size:17px}
+.dice button.d20{background:linear-gradient(135deg,#ffcf3f,#ff8a3f);color:#2a1500}
+.hist div{font-family:var(--mono);font-size:12px;padding:4px 0;border-bottom:1px solid var(--line);color:var(--dim)}
+.hist b{color:var(--ink)}
+.charcard{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;background:var(--card2);margin:6px 0;border:2px solid transparent}
+.charcard.on{border-color:var(--gold)}
+.charcard .n{flex:1}.charcard small{color:var(--dim);display:block}
+.burst{position:fixed;font-size:28px;pointer-events:none;z-index:40;animation:fly 1.1s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+.death{display:flex;gap:14px;justify-content:center;margin-top:8px}
+.death div{text-align:center;font-size:12px;color:var(--dim)}
+.death button{width:26px;height:26px;border-radius:50%;border:2px solid var(--dim);background:none;margin:2px;padding:0}
+.death .s.on{background:var(--green);border-color:var(--green)}.death .f.on{background:var(--red);border-color:var(--red)}
+.empty{color:var(--dim);font-size:13px;text-align:center;padding:8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="who" id="hWho"></div>
+    <button class="ib" id="bChars">👥</button>
+  </header>
+  <main id="main"></main>
+  <nav id="nav">
+    <button data-tab="sheet"><b>🧙</b>Sheet</button>
+    <button data-tab="skills"><b>🎯</b>Skills</button>
+    <button data-tab="gear"><b>🎒</b>Gear</button>
+    <button data-tab="show"><b>📺</b>Show</button>
+    <button data-tab="notes"><b>📝</b>Notes</button>
+  </nav>
+</div>
+<button id="fab">🎲</button>
+<div id="roll"></div>
+<div id="modal"><div id="mbox"></div></div>
+<input type="file" id="fileIn" accept="application/json,.json" style="display:none">
+
+<script>
+'use strict';
+// ---------- utils ----------
+const $=s=>document.querySelector(s);
+const R=n=>1+Math.floor(Math.random()*n);
+const mod=v=>Math.floor((+v-10)/2);
+const sgn=n=>(n>=0?'+':'')+n;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>{n=+n||0;return Math.abs(n)>=1e6?(n/1e6).toFixed(1)+'M':Math.abs(n)>=1e4?Math.round(n/1e3)+'k':n.toLocaleString('de-AT');};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const today=()=>new Date().toLocaleDateString('de-AT');
+const ACTS={};let actN=0;
+const A=(fn,ns='t')=>{const id=ns+':'+(actN++);(ACTS[ns]=ACTS[ns]||{})[id]=fn;return `data-a="${id}"`;};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const id=el.dataset.a,ns=id.split(':')[0];const fn=ACTS[ns]&&ACTS[ns][id];if(fn){e.preventDefault();e.stopPropagation();fn(el,e);}});
+
+// ---------- data ----------
+const STATS=['STR','DEX','CON','INT','WIS','CHA'];
+const STATN={STR:'Strength',DEX:'Dexterity',CON:'Constitution',INT:'Intelligence',WIS:'Wisdom',CHA:'Charisma'};
+const SKILLS=[['Acrobatics','DEX'],['Animal Handling','WIS'],['Arcana','INT'],['Athletics','STR'],['Deception','CHA'],['History','INT'],['Insight','WIS'],['Intimidation','CHA'],['Investigation','INT'],['Medicine','WIS'],['Nature','INT'],['Perception','WIS'],['Performance','CHA'],['Persuasion','CHA'],['Religion','INT'],['Sleight of Hand','DEX'],['Stealth','DEX'],['Survival','WIS']];
+const CONDS=['Blinded','Charmed','Deafened','Frightened','Grappled','Incapacitated','Invisible','Paralyzed','Petrified','Poisoned','Prone','Restrained','Stunned','Unconscious'];
+const TIERS={bronze:['🥉','Bronze'],silver:['🥈','Silver'],gold:['🥇','Gold'],platinum:['💠','Platinum'],legendary:['🌟','Legendary'],celestial:['🌌','Celestial'],fan:['💌','Fan Box'],boss:['👑','Boss Box'],sponsor:['🎁','Sponsor']};
+const ANNOUNCE=['Congratulations, Crawler!','New achievement!','The viewers are thrilled.','Well, well, well.','Our sponsors have taken notice.'];
+const blank=()=>({id:uid(),name:'New Crawler',age:'',occupation:'',cls:'',race:'',level:1,xp:0,hp:{cur:10,max:10,temp:0},ac:10,speed:30,initBonus:0,
+  st:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{},skills:{},hobbies:[],perks:[],flaws:[],conds:[],exh:0,death:{s:0,f:0},
+  gold:0,inv:[],abil:[],views:0,followers:0,favorites:0,ach:[],boxes:[],notes:'',rolls:[]});
+const arnold=()=>Object.assign(blank(),{name:'Arnold',age:70,occupation:'Frisör',hp:{cur:1,max:1,temp:0},ac:11,
+  st:{STR:10,DEX:12,CON:10,INT:14,WIS:10,CHA:10},hobbies:['Briefmarken sammeln'],perks:['Rabattsammler'],flaws:['Demenz']});
+
+// ---------- storage ----------
+const KEY='crawlsheet_v1';
+let DB,CH,TAB='sheet',ADV='norm';
+function load(){try{DB=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+  if(!DB||!DB.chars||!DB.chars.length){const a=arnold();DB={chars:[a],cur:a.id};}
+  CH=DB.chars.find(c=>c.id===DB.cur)||DB.chars[0];
+  DB.chars.forEach(c=>{const b=blank();for(const k in b)if(c[k]===undefined)c[k]=b[k];});
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}},150);}
+function saveNow(){clearTimeout(saveT);try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow();});
+window.addEventListener('pagehide',saveNow);
+
+// ---------- derived ----------
+const prof=()=>2+Math.floor((clamp(+CH.level||1,1,20)-1)/4);
+const smod=s=>mod(CH.st[s]);
+const saveB=s=>smod(s)+(CH.saves[s]?prof():0);
+const skillB=([n,s])=>smod(s)+(CH.skills[n]||0)*prof();
+const initB=()=>smod('DEX')+(+CH.initBonus||0);
+
+// ---------- binding ----------
+function setPath(o,path,v){const ks=path.split('.');let t=o;for(let i=0;i<ks.length-1;i++)t=t[ks[i]];t[ks[ks.length-1]]=v;}
+document.addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;let v=el.value;if(el.type==='number'){if(v===''||isNaN(+v))return;v=+v;}setPath(CH,k,v);save();live();});
+const DER={mod:s=>sgn(smod(s)),init:()=>sgn(initB()),prof:()=>sgn(prof()),hpmax:()=>'/ '+CH.hp.max};
+function live(){$('#hWho').innerHTML=headerHtml();document.querySelectorAll('[data-d]').forEach(el=>{const [f,a]=el.dataset.d.split(':');el.textContent=DER[f](a);});const bar=$('#hpbar');if(bar)bar.style.width=clamp(CH.hp.cur/(+CH.hp.max||1)*100,0,100)+'%';}
+function headerHtml(){return `${esc(CH.name)||'Unnamed'}<span class="sub">Lvl ${esc(CH.level)} ${esc(CH.cls)}${CH.occupation?' · '+esc(CH.occupation):''}${CH.age?' · '+esc(CH.age)+' yrs':''}</span>`;}
+
+// ---------- rolling ----------
+let rollT;
+function showRoll(r){const el=$('#roll');clearTimeout(rollT);
+  const cls=r.nat===20?'crit':r.nat===1?'fail':'';
+  const msg=r.nat===20?'NATURAL 20! The crowd goes wild!':r.nat===1?'Natural 1. That’s going in the blooper reel.':'';
+  el.innerHTML=`<div class="rc ${cls}"><div class="lbl">${esc(r.label)}${r.mode!=='norm'?' · '+(r.mode==='adv'?'Advantage':'Disadvantage'):''}</div><div class="tot">🎲 ${r.total}</div><div class="det">${esc(r.detail)}</div>${msg?`<div class="msg">${msg}</div>`:''}
+  ${r.d20?`<div class="row" style="margin-top:8px"><button class="btn grow" ${A(()=>check(r.label,r.bonus,'adv'),'r')}>↻ Adv</button><button class="btn grow" ${A(()=>check(r.label,r.bonus,'dis'),'r')}>↻ Dis</button><button class="btn grow" ${A(()=>check(r.label,r.bonus,'norm'),'r')}>↻ Again</button></div>`:''}</div>`;
+  el.classList.add('on');rollT=setTimeout(()=>el.classList.remove('on'),r.d20?6000:4500);
+  CH.rolls.unshift({l:r.label,t:r.total,d:r.detail,at:Date.now()});CH.rolls.length=Math.min(CH.rolls.length,40);save();
+  if(navigator.vibrate)navigator.vibrate(r.nat===20?[30,40,30]:20);}
+$('#roll').addEventListener('click',e=>{if(!e.target.closest('button'))$('#roll').classList.remove('on');});
+function check(label,bonus,mode){mode=mode||ADV;const a=R(20),b=R(20);const nat=mode==='adv'?Math.max(a,b):mode==='dis'?Math.min(a,b):a;
+  showRoll({label,bonus,mode,d20:true,nat,total:nat+bonus,detail:(mode==='norm'?`d20 (${a})`:`d20 (${a}, ${b}) → ${nat}`)+` ${sgn(bonus)}`});}
+function rollFormula(f,label){const m=String(f).replace(/\s/g,'').toLowerCase().match(/^(\d*)d(\d+)([+-]\d+)?$/);if(!m){toastMsg('Use a format like 2d6+3');return;}
+  const n=clamp(+m[1]||1,1,50),s=clamp(+m[2],2,1000),b=+(m[3]||0);const rs=Array.from({length:n},()=>R(s));const t=rs.reduce((x,y)=>x+y,0)+b;
+  if(n===1&&s===20)return check(label||'d20',b);
+  showRoll({label:label||`${n}d${s}${b?sgn(b):''}`,mode:'norm',d20:false,nat:0,total:t,detail:`[${rs.join(', ')}]${b?' '+sgn(b):''}`});}
+function toastMsg(t){showRoll.__=1;const el=$('#roll');clearTimeout(rollT);el.innerHTML=`<div class="rc"><div class="det" style="color:var(--ink);font-size:14px">${esc(t)}</div></div>`;el.classList.add('on');rollT=setTimeout(()=>el.classList.remove('on'),2200);}
+
+// ---------- modal ----------
+function openModal(h){$('#mbox').innerHTML=`<button class="close" ${A(closeModal,'m')}>✕</button>`+h;$('#modal').classList.add('on');}
+function closeModal(){$('#modal').classList.remove('on');}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+
+let DIE={n:1,b:0};
+function openDice(){const h=CH.rolls.slice(0,15).map(r=>`<div><b>${r.t}</b> · ${esc(r.l)} <span style="float:right">${esc(r.d)}</span></div>`).join('')||'<div>No rolls yet.</div>';
+  openModal(`<h2>🎲 Dice</h2>
+  <div class="grid2" style="margin-bottom:10px"><div><label class="f">How many</label><div class="step"><button ${A(()=>{DIE.n=clamp(DIE.n-1,1,20);openDice();},'m')}>−</button><input value="${DIE.n}" readonly><button ${A(()=>{DIE.n=clamp(DIE.n+1,1,20);openDice();},'m')}>+</button></div></div>
+  <div><label class="f">Modifier</label><div class="step"><button ${A(()=>{DIE.b--;openDice();},'m')}>−</button><input value="${sgn(DIE.b)}" readonly><button ${A(()=>{DIE.b++;openDice();},'m')}>+</button></div></div></div>
+  <div class="dice">${[4,6,8,10,12,20,100].map(s=>`<button class="${s===20?'d20':''}" ${A(()=>{closeModal();rollFormula(`${DIE.n}d${s}${DIE.b?sgn(DIE.b):''}`);},'m')}>${DIE.n>1?DIE.n:''}d${s}</button>`).join('')}<button ${A(()=>{DIE={n:1,b:0};openDice();},'m')}>Reset</button></div>
+  <label class="f" style="margin-top:12px">d20 checks from the sheet roll with</label><div class="seg">${[['norm','Normal'],['adv','Advantage'],['dis','Disadvantage']].map(([k,l])=>`<button class="${ADV===k?'on':''}" ${A(()=>{ADV=k;openDice();},'m')}>${l}</button>`).join('')}</div>
+  <div class="row" style="margin-top:12px"><input class="in grow" id="fx" placeholder="Custom, e.g. 2d6+3" style="margin:0"><button class="btn hot" ${A(()=>{const v=$('#fx').value;closeModal();rollFormula(v);},'m')}>Roll</button></div>
+  <div class="card" style="margin-top:12px"><h3>History</h3><div class="hist">${h}</div></div>`);}
+$('#fab').onclick=openDice;
+
+// ---------- characters ----------
+function openChars(){openModal(`<h2>👥 Crawlers</h2>`+DB.chars.map(c=>`<div class="charcard ${c.id===CH.id?'on':''}" ${A(()=>{DB.cur=c.id;CH=c;save();closeModal();render();},'m')}><div style="font-size:26px">🧙</div><div class="n"><b>${esc(c.name)}</b><small>Lvl ${esc(c.level)} ${esc(c.cls)} ${c.occupation?'· '+esc(c.occupation):''}</small></div></div>`).join('')+
+  `<div class="grid2" style="margin-top:10px"><button class="btn gold" ${A(()=>{const c=blank();DB.chars.push(c);DB.cur=c.id;CH=c;save();closeModal();TAB='sheet';render();},'m')}>+ New</button><button class="btn" ${A(()=>{const c=JSON.parse(JSON.stringify(CH));c.id=uid();c.name+=' (copy)';DB.chars.push(c);save();openChars();},'m')}>⧉ Duplicate</button>
+  <button class="btn" ${A(()=>exportJson([CH],CH.name),'m')}>⬆️ Export this</button><button class="btn" ${A(()=>exportJson(DB.chars,'all-crawlers'),'m')}>⬆️ Export all</button>
+  <button class="btn" ${A(()=>$('#fileIn').click(),'m')}>⬇️ Import</button><button class="btn red" ${A(delChar,'m')}>🗑 Delete</button></div>
+  <div class="empty" style="margin-top:10px">Everything is stored on this device only. Export now and then as a backup, or to send a sheet to someone else.</div>`);}
+function delChar(){openModal(`<h2>Delete ${esc(CH.name)}?</h2><div class="empty">This can't be undone. The viewers will move on.</div><button class="btn red w" ${A(()=>{DB.chars=DB.chars.filter(c=>c.id!==CH.id);if(!DB.chars.length)DB.chars.push(blank());CH=DB.chars[0];DB.cur=CH.id;saveNow();closeModal();render();},'m')}>Delete forever</button><button class="btn w" ${A(openChars,'m')}>Cancel</button>`);}
+async function exportJson(list,name){const data=JSON.stringify({app:'crawlsheet',v:1,chars:list},null,1);const fn=(name||'crawler').replace(/[^\wäöüÄÖÜß -]/g,'')+'.json';
+  try{const file=new File([data],fn,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:fn});return;}}catch(e){if(e.name==='AbortError')return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fn;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+$('#fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const d=JSON.parse(t);const list=Array.isArray(d)?d:d.chars?d.chars:[d];let n=0;
+  list.forEach(c=>{if(!c||typeof c!=='object'||!c.st)return;const b=blank();const nc=Object.assign(b,c,{id:uid()});DB.chars.push(nc);n++;CH=nc;DB.cur=nc.id;});saveNow();closeModal();render();toastMsg(`Imported ${n} crawler${n===1?'':'s'}.`);}).catch(()=>toastMsg('That file did not look like a crawler sheet.'));e.target.value='';};
+$('#bChars').onclick=openChars;
+
+// ---------- HP ----------
+function dmg(n){n=Math.abs(+n||0);if(!n)return;const t=Math.min(CH.hp.temp,n);CH.hp.temp-=t;CH.hp.cur=Math.max(0,CH.hp.cur-(n-t));save();render();}
+function healHp(n){n=Math.abs(+n||0);if(!n)return;if(CH.hp.cur===0)CH.death={s:0,f:0};CH.hp.cur=Math.min(+CH.hp.max,CH.hp.cur+n);save();render();}
+function rest(long){if(long){CH.hp.cur=+CH.hp.max;CH.hp.temp=0;CH.death={s:0,f:0};if(CH.exh>0)CH.exh--;}
+  CH.abil.forEach(a=>{if(a.reset==='long'&&long||a.reset==='short')a.used=0;});save();render();toastMsg(long?'Long rest: HP full, abilities refreshed.':'Short rest: short-rest abilities refreshed.');}
+
+// ---------- tabs ----------
+function tagList(key,cls,ph){return CH[key].map((t,i)=>`<div class="tag ${cls}"><span>${cls==='plus'?'+':cls==='minus'?'−':'•'}</span><span>${esc(t)}</span><button class="x" ${A(()=>{CH[key].splice(i,1);save();render();})}>✕</button></div>`).join('')+
+  `<div class="row" style="margin-top:6px"><input class="in grow" id="add_${key}" placeholder="${ph}" style="margin:0"><button class="btn" ${A(()=>{const v=$('#add_'+key).value.trim();if(v){CH[key].push(v);save();render();}})}>Add</button></div>`;}
+function stepper(k,val,min=-999,max=99999){return `<div class="step"><button ${A(()=>{setPath(CH,k,clamp((+val||0)-1,min,max));save();render();})}>−</button><input type="number" inputmode="numeric" data-k="${k}" value="${esc(val)}"><button ${A(()=>{setPath(CH,k,clamp((+val||0)+1,min,max));save();render();})}>+</button></div>`;}
+
+function tabSheet(){const c=CH,hpPct=clamp(c.hp.cur/(+c.hp.max||1)*100,0,100);
+  return `
+  <div class="card"><h3>Identity</h3>
+    <label class="f">Name<input class="in" data-k="name" value="${esc(c.name)}"></label>
+    <div class="grid2" style="margin-top:8px"><label class="f">Age<input class="in" data-k="age" value="${esc(c.age)}" inputmode="numeric"></label><label class="f">Occupation<input class="in" data-k="occupation" value="${esc(c.occupation)}"></label>
+    <label class="f">Class<input class="in" data-k="cls" value="${esc(c.cls)}" placeholder="Class"></label><label class="f">Race / Species<input class="in" data-k="race" value="${esc(c.race)}"></label>
+    <label class="f">Level<input class="in" type="number" inputmode="numeric" data-k="level" value="${esc(c.level)}"></label><label class="f">XP<input class="in" type="number" inputmode="numeric" data-k="xp" value="${esc(c.xp)}"></label></div>
+  </div>
+  <div class="card"><h3>Hit Points <span style="color:var(--dim)">max <input type="number" inputmode="numeric" data-k="hp.max" value="${esc(c.hp.max)}" style="width:56px;background:var(--bg);border:2px solid var(--line);border-radius:8px;text-align:center;font-weight:800"></span></h3>
+    <div class="hpbig"><span class="c" style="color:${hpPct<=25?'var(--red)':'var(--ink)'}">${c.hp.cur}</span><span class="m" data-d="hpmax">/ ${esc(c.hp.max)}</span>${c.hp.temp>0?`<span class="t">+${c.hp.temp} temp</span>`:''}</div>
+    <div class="bar"><i id="hpbar" style="width:${hpPct}%"></i></div>
+    <div class="row"><input class="in grow" id="hpAmt" type="number" inputmode="numeric" placeholder="Amount" style="margin:0;text-align:center"><button class="btn red" ${A(()=>dmg($('#hpAmt').value))}>💥 Damage</button><button class="btn" style="background:#15402a;border-color:#256a45" ${A(()=>healHp($('#hpAmt').value))}>💚 Heal</button></div>
+    <div class="grid4" style="margin-top:8px"><button class="btn" ${A(()=>dmg(1))}>−1</button><button class="btn" ${A(()=>healHp(1))}>+1</button><button class="btn" ${A(()=>{const v=+$('#hpAmt').value||0;CH.hp.temp=Math.max(CH.hp.temp,v);save();render();})}>Temp</button><button class="btn" ${A(()=>{CH.hp.temp=0;save();render();})}>Clr temp</button></div>
+    ${c.hp.cur===0?`<div class="death"><div>Successes<br>${[0,1,2].map(i=>`<button class="s ${c.death.s>i?'on':''}" ${A(()=>{CH.death.s=c.death.s>i?i:i+1;save();render();})}></button>`).join('')}</div><div>Failures<br>${[0,1,2].map(i=>`<button class="f ${c.death.f>i?'on':''}" ${A(()=>{CH.death.f=c.death.f>i?i:i+1;save();render();})}></button>`).join('')}</div></div><button class="btn w" ${A(()=>check('Death save',0))}>🎲 Roll death save</button>`:''}
+    <div class="grid2" style="margin-top:8px"><button class="btn" ${A(()=>rest(false))}>☕ Short rest</button><button class="btn" ${A(()=>rest(true))}>🛌 Long rest</button></div>
+  </div>
+  <div class="grid4" style="margin-bottom:12px">
+    <div class="mini"><div class="l">AC</div><input type="number" inputmode="numeric" data-k="ac" value="${esc(c.ac)}"></div>
+    <div class="mini" ${A(()=>check('Initiative',initB()))}><div class="l">INIT 🎲</div><div class="v" data-d="init">${sgn(initB())}</div></div>
+    <div class="mini"><div class="l">SPEED</div><input type="number" inputmode="numeric" data-k="speed" value="${esc(c.speed)}"></div>
+    <div class="mini"><div class="l">PROF</div><div class="v" data-d="prof">${sgn(prof())}</div></div>
+  </div>
+  <div class="card"><h3>Ability Scores <span style="color:var(--dim);letter-spacing:0;text-transform:none;font-weight:600">tap to roll</span></h3>
+    <div class="grid3">${STATS.map(s=>`<div class="stat" ${A(el=>{check(STATN[s]+' check',smod(s));})}><div class="l">${s}</div><div class="mod" data-d="mod:${s}">${sgn(smod(s))}</div><input type="number" inputmode="numeric" data-k="st.${s}" value="${esc(c.st[s])}" onclick="event.stopPropagation()"></div>`).join('')}</div>
+  </div>
+  <div class="card"><h3>Hobbies</h3>${tagList('hobbies','hob','e.g. Briefmarken sammeln')}</div>
+  <div class="card"><h3>Perks (+)</h3>${tagList('perks','plus','Add a perk / trait')}</div>
+  <div class="card"><h3>Flaws (−)</h3>${tagList('flaws','minus','Add a flaw')}</div>
+  <div class="card"><h3>Conditions</h3><div class="chips">${CONDS.map(k=>`<button class="chip ${c.conds.includes(k)?'on':''}" ${A(()=>{const i=CH.conds.indexOf(k);i>=0?CH.conds.splice(i,1):CH.conds.push(k);save();render();})}>${k}</button>`).join('')}</div>
+    <label class="f" style="margin-top:10px">Exhaustion level</label>${stepper('exh',c.exh,0,6)}</div>`;}
+
+function tabSkills(){const c=CH;
+  return `<div class="card"><h3>Saving Throws</h3>${STATS.map(s=>`<div class="skill"><button class="dot ${c.saves[s]?'p1':''}" ${A(()=>{CH.saves[s]=!CH.saves[s];save();render();})}></button><div class="n" ${A(()=>check(STATN[s]+' save',saveB(s)))}>${STATN[s]}</div><div class="b" ${A(()=>check(STATN[s]+' save',saveB(s)))}>${sgn(saveB(s))}</div></div>`).join('')}</div>
+  <div class="card"><h3>Skills <span style="color:var(--dim);letter-spacing:0;text-transform:none;font-weight:600">● prof · ★ expertise</span></h3>${SKILLS.map(sk=>{const p=c.skills[sk[0]]||0;return `<div class="skill"><button class="dot p${p}" ${A(()=>{CH.skills[sk[0]]=((CH.skills[sk[0]]||0)+1)%3;save();render();})}>${p===2?'★':''}</button><div class="n" ${A(()=>check(sk[0],skillB(sk)))}>${sk[0]}<small>${sk[1]}</small></div><div class="b" ${A(()=>check(sk[0],skillB(sk)))}>${sgn(skillB(sk))}</div></div>`;}).join('')}
+  <div class="skill"><div class="n">Passive Perception</div><div class="b">${10+skillB(['Perception','WIS'])}</div></div></div>
+  <div class="card"><h3>Initiative bonus (extra)</h3>${stepper('initBonus',c.initBonus,-10,20)}</div>`;}
+
+function tabGear(){const c=CH;
+  const inv=c.inv.map((it,i)=>`<div class="item"><div class="top"><button class="star ${it.eq?'on':''}" ${A(()=>{it.eq=!it.eq;save();render();})}>⭐</button><input class="nm" data-k="inv.${i}.n" value="${esc(it.n)}" placeholder="Item"><div class="qty"><button ${A(()=>{it.q=Math.max(0,(+it.q||0)-1);save();render();})}>−</button><span>${it.q}</span><button ${A(()=>{it.q=(+it.q||0)+1;save();render();})}>+</button></div><button class="x tag" style="background:none;margin:0;padding:4px" ${A(()=>{CH.inv.splice(i,1);save();render();})}>✕</button></div><input class="note" data-k="inv.${i}.d" value="${esc(it.d)}" placeholder="Notes (damage, effect…)"></div>`).join('')||'<div class="empty">Nothing yet. Even a sock counts.</div>';
+  const ab=c.abil.map((a,i)=>`<div class="item"><div class="top"><input class="nm" data-k="abil.${i}.n" value="${esc(a.n)}" placeholder="Ability / spell"><button class="btn" style="padding:5px 9px" ${A(()=>{a.reset={short:'long',long:'none',none:'short'}[a.reset||'none'];save();render();})}>${{short:'☕ short',long:'🛌 long',none:'∞ manual'}[a.reset||'none']}</button><button class="x tag" style="background:none;margin:0;padding:4px" ${A(()=>{CH.abil.splice(i,1);save();render();})}>✕</button></div>
+    <input class="note" data-k="abil.${i}.d" value="${esc(a.d)}" placeholder="What it does / dice (e.g. 2d6+3)">
+    <div class="row" style="margin-top:4px"><div class="pips grow">${Array.from({length:+a.max||0},(_,k)=>`<button class="pip ${k<(a.used||0)?'on':''}" ${A(()=>{a.used=k<(a.used||0)?k:k+1;save();render();})}></button>`).join('')}</div>
+    <span style="font-size:12px;color:var(--dim)">uses</span><div class="qty"><button ${A(()=>{a.max=Math.max(0,(+a.max||0)-1);a.used=Math.min(a.used||0,a.max);save();render();})}>−</button><span>${a.max||0}</span><button ${A(()=>{a.max=Math.min(20,(+a.max||0)+1);save();render();})}>+</button></div>
+    ${/\d*d\d+/.test(a.d||'')?`<button class="btn" style="padding:5px 9px" ${A(()=>rollFormula((a.d.match(/\d*d\d+\s*[+-]?\s*\d*/)||[''])[0].replace(/\s/g,''),a.n))}>🎲</button>`:''}</div></div>`).join('')||'<div class="empty">Spells, class features, the Makeover move…</div>';
+  return `<div class="card"><h3>Gold</h3>${stepper('gold',c.gold,0)}<div class="quick">${[-100,-10,10,100].map(n=>`<button ${A(()=>{CH.gold=Math.max(0,(+CH.gold||0)+n);save();render();})}>${sgn(n)}</button>`).join('')}</div></div>
+  <div class="card"><h3>Inventory <button class="btn gold" style="padding:5px 10px" ${A(()=>{CH.inv.push({n:'',q:1,d:'',eq:false});save();render();setTimeout(()=>{const a=document.querySelectorAll('.item .nm');a[a.length-1]&&a[a.length-1].focus();},50);})}>+ Add</button></h3>${inv}</div>
+  <div class="card"><h3>Abilities & Spells <button class="btn gold" style="padding:5px 10px" ${A(()=>{CH.abil.push({n:'',d:'',max:1,used:0,reset:'long'});save();render();})}>+ Add</button></h3>${ab}</div>`;}
+
+function tabShow(){const c=CH;
+  const counter=(k,l)=>`<div class="card counter"><div class="l">${l}</div><div class="v">${fmt(c[k])}</div><div class="quick">${[-1000,-100,100,1000,10000].map(n=>`<button ${A(()=>{CH[k]=Math.max(0,(+CH[k]||0)+n);save();render();})}>${n>0?'+':''}${fmt(n)}</button>`).join('')}<button ${A(()=>setCounter(k,l))}>✏️</button></div></div>`;
+  const unopened=c.boxes.filter(b=>!b.opened).length;
+  return `${counter('views','👁 Views')}<div class="grid2">${['followers','favorites'].map(k=>`<div class="card counter"><div class="l">${k==='followers'?'👥 Followers':'❤️ Favorites'}</div><div class="v" style="font-size:28px">${fmt(c[k])}</div><div class="quick"><button ${A(()=>{CH[k]=Math.max(0,(+CH[k]||0)-1);save();render();})}>−</button><button ${A(()=>{CH[k]=(+CH[k]||0)+1;save();render();})}>+</button><button ${A(()=>setCounter(k,k))}>✏️</button></div></div>`).join('')}</div>
+  <div class="card"><h3>🏆 Achievements (${c.ach.length}) <button class="btn gold" style="padding:5px 10px" ${A(addAch)}>+ New</button></h3>${c.ach.map((a,i)=>`<div class="ach"><div class="t">🏆 ${esc(a.t)}</div>${a.d?`<div class="d">${esc(a.d)}</div>`:''}<div class="m"><span>${esc(a.date)}${a.box?' · '+TIERS[a.box][0]+' '+TIERS[a.box][1]+' Box':''}</span><span ${A(()=>{if(confirm('Delete this achievement?')){CH.ach.splice(i,1);save();render();}})}>🗑</span></div></div>`).join('')||'<div class="empty">No achievements yet. Do something stupid and impressive.</div>'}</div>
+  <div class="card"><h3>📦 Loot Boxes${unopened?` · ${unopened} unopened`:''} <button class="btn gold" style="padding:5px 10px" ${A(()=>addBox())}>+ Box</button></h3>${c.boxes.map((b,i)=>`<div class="box ${b.opened?'opened':''}"><div class="e">${TIERS[b.tier][0]}</div><div class="n"><b>${TIERS[b.tier][1]} Box</b><small>${b.opened?esc(b.contents||'Opened'):'From: '+esc(b.from||'—')}</small></div>${b.opened?`<button class="btn" style="padding:5px 9px" ${A(()=>openBox(i,true))}>✏️</button>`:`<button class="btn hot" ${A(()=>openBox(i))}>Open</button>`}<button class="x tag" style="background:none;margin:0;padding:4px" ${A(()=>{if(confirm('Remove this box?')){CH.boxes.splice(i,1);save();render();}})}>✕</button></div>`).join('')||'<div class="empty">No boxes. Earn some achievements.</div>'}</div>`;}
+function setCounter(k,l){openModal(`<h2>Set ${esc(l)}</h2><input class="in" id="cv" type="number" inputmode="numeric" value="${CH[k]}"><button class="btn hot w" ${A(()=>{CH[k]=Math.max(0,+$('#cv').value||0);save();closeModal();render();},'m')}>Save</button>`);setTimeout(()=>$('#cv').select(),50);}
+function tierPicker(sel){return `<div class="chips">${Object.entries(TIERS).map(([k,[e,n]])=>`<button class="chip ${sel===k?'on':''}" data-tier="${k}" ${A(el=>{document.querySelectorAll('[data-tier]').forEach(x=>x.classList.toggle('on',x===el&&!el.classList.contains('on')));},'m')}>${e} ${n}</button>`).join('')}</div>`;}
+const pickedTier=()=>{const el=document.querySelector('[data-tier].on');return el?el.dataset.tier:null;};
+function addAch(){openModal(`<h2>🏆 New Achievement</h2><div class="ach"><div class="t">${ANNOUNCE[Math.floor(Math.random()*ANNOUNCE.length)]}</div></div>
+  <label class="f">Title<input class="in" id="at" placeholder="e.g. Smush!"></label><label class="f" style="margin-top:8px">Description (the AI's snarky text)<input class="in" id="ad" placeholder="You did a thing. Nobody is impressed."></label>
+  <label class="f" style="margin-top:10px">Reward box (optional)</label>${tierPicker(null)}
+  <button class="btn hot w" ${A(()=>{const t=$('#at').value.trim();if(!t)return toastMsg('Give it a title.');const box=pickedTier();CH.ach.unshift({t,d:$('#ad').value.trim(),date:today(),box});if(box)CH.boxes.unshift({tier:box,from:t,opened:false,contents:''});CH.views=(+CH.views||0);save();closeModal();render();burst(['🏆','✨','⭐']);},'m')}>Unlock</button>`);setTimeout(()=>$('#at').focus(),50);}
+function addBox(){openModal(`<h2>📦 New Loot Box</h2>${tierPicker('bronze')}<label class="f" style="margin-top:10px">From (achievement, sponsor…)<input class="in" id="bf"></label><button class="btn hot w" ${A(()=>{CH.boxes.unshift({tier:pickedTier()||'bronze',from:$('#bf').value.trim(),opened:false,contents:''});save();closeModal();render();},'m')}>Add box</button>`);}
+function openBox(i,edit){const b=CH.boxes[i];if(!edit)burst([TIERS[b.tier][0],'✨','💰','🎉']);
+  openModal(`<div style="text-align:center;font-size:72px">${TIERS[b.tier][0]}</div><h2 style="text-align:center">${TIERS[b.tier][1]} Box${edit?'':' opened!'}</h2><label class="f">What was inside? (the DM tells you)</label><input class="in" id="bc" value="${esc(b.contents)}" placeholder="e.g. Potion of Healing, 50 gold">
+  <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="b2inv" ${edit?'':'checked'}> Add contents to inventory</label>
+  <button class="btn hot w" ${A(()=>{b.contents=$('#bc').value.trim();b.opened=true;if($('#b2inv').checked&&b.contents)b.contents.split(/,|;/).map(s=>s.trim()).filter(Boolean).forEach(n=>{const m=n.match(/^(\d+)\s*(gold|gp|g)$/i);if(m)CH.gold=(+CH.gold||0)+(+m[1]);else CH.inv.push({n,q:1,d:'From '+TIERS[b.tier][1]+' Box',eq:false});});save();closeModal();render();},'m')}>Save</button>`);}
+function burst(es){for(let i=0;i<18;i++){const s=document.createElement('div');s.className='burst';s.textContent=es[i%es.length];s.style.left='50%';s.style.top='45%';const a=Math.random()*Math.PI*2,d=120+Math.random()*160;s.style.setProperty('--dx',Math.cos(a)*d+'px');s.style.setProperty('--dy',Math.sin(a)*d+'px');s.style.setProperty('--r',(Math.random()*720-360)+'deg');document.body.appendChild(s);setTimeout(()=>s.remove(),1200);}if(navigator.vibrate)navigator.vibrate([20,30,20]);}
+
+function tabNotes(){return `<div class="card"><h3>Notes</h3><textarea class="in" data-k="notes" placeholder="Session notes, NPCs, who owes you money, where you parked…">${esc(CH.notes)}</textarea></div>`;}
+
+// ---------- render ----------
+const TABS={sheet:tabSheet,skills:tabSkills,gear:tabGear,show:tabShow,notes:tabNotes};
+function render(){ACTS.t={};const m=$('#main'),y=m.scrollTop;live();m.innerHTML=TABS[TAB]();m.scrollTop=y;
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===TAB));}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{TAB=b.dataset.tab;render();$('#main').scrollTop=0;});
+$('#hWho').onclick=openChars;
+
+load();render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+</script>
+</body>
+</html>
