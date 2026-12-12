@@ -159,7 +159,7 @@ textarea.in{min-height:55vh;resize:vertical;line-height:1.45}
     <button data-tab="combat"><b>⚔️</b>Fight</button>
     <button data-tab="skills"><b>🎯</b>Skills</button>
     <button data-tab="gear"><b>🎒</b>Gear</button>
-    <button data-tab="show"><b>📺</b>Show</button>
+    <button data-tab="show"><b>🏆</b>Trophies</button>
     <button data-tab="notes"><b>📝</b>Notes</button>
   </nav>
 </div>
@@ -196,14 +196,16 @@ const blank=()=>({id:uid(),name:'New Crawler',age:'',occupation:'',cls:'',race:'
   gold:0,inv:[],abil:[],atk:[{id:uid(),n:'Unarmed Strike',e:'👊',st:'STR',prof:true,b:0,dmg:'1',type:'bludgeoning',addMod:true,props:'',vers:'',range:'',ammo:null,notes:''}],spellSt:'INT',views:0,followers:0,favorites:0,ach:[],boxes:[],notes:'',rolls:[]});
 const arnold=()=>Object.assign(blank(),{name:'Arnold',age:70,occupation:'Frisör',hp:{cur:1,max:1,temp:0},ac:11,
   st:{STR:10,DEX:12,CON:10,INT:14,WIS:10,CHA:10},hobbies:['Briefmarken sammeln'],perks:['Rabattsammler'],flaws:['Demenz']});
+const arnoldFirst=()=>({t:'Wo bin ich hier eigentlich?',d:'Du hast vergessen, wo du bist. Demenz schlägt zu.',items:['Rollator'],stats:{CON:1},other:'',box:null,date:'12.12.2026'});
 
 // ---------- storage ----------
 const KEY='crawlsheet_v1';
 let DB,CH,TAB='sheet',ADV='norm';
 function load(){try{DB=JSON.parse(localStorage.getItem(KEY));}catch(e){}
-  if(!DB||!DB.chars||!DB.chars.length){const a=arnold();DB={chars:[a],cur:a.id};}
+  if(!DB||!DB.chars||!DB.chars.length){const a=arnold();unlockAch(a,arnoldFirst());DB={chars:[a],cur:a.id,mig1:1};}
   CH=DB.chars.find(c=>c.id===DB.cur)||DB.chars[0];
   DB.chars.forEach(c=>{const b=blank();for(const k in b)if(c[k]===undefined)c[k]=b[k];});
+  if(!DB.mig1){DB.mig1=1;const ar=DB.chars.find(c=>/^\s*arnold\s*$/i.test(c.name||''));if(ar&&!ar.ach.some(x=>/wo bin ich/i.test(x.t||'')))unlockAch(ar,arnoldFirst());saveNow();}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}
 let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}},150);}
 function saveNow(){clearTimeout(saveT);try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}
@@ -397,19 +399,44 @@ function tabGear(){const c=CH;
   <div class="card"><h3>Inventory <button class="btn gold" style="padding:5px 10px" ${A(()=>{CH.inv.push({n:'',q:1,d:'',eq:false});save();render();setTimeout(()=>{const a=document.querySelectorAll('.item .nm');a[a.length-1]&&a[a.length-1].focus();},50);})}>+ Add</button></h3>${inv}</div>
   <div class="card"><h3>Abilities & Spells <button class="btn gold" style="padding:5px 10px" ${A(()=>{CH.abil.push({n:'',d:'',max:1,used:0,reset:'long'});save();render();})}>+ Add</button></h3>${ab}</div>`;}
 
+function rewardChips(a){const out=[];(a.items||[]).forEach(n=>out.push(`🎁 ${esc(n)}`));Object.entries(a.stats||{}).forEach(([k,v])=>{if(v)out.push(`💪 ${k} ${sgn(v)}`);});if(a.box&&TIERS[a.box])out.push(`${TIERS[a.box][0]} ${TIERS[a.box][1]} Box`);if(a.other)out.push(`✨ ${esc(a.other)}`);
+  return out.length?`<div class="chips" style="margin-top:8px">${out.map(x=>`<span class="chip on2" style="font-size:12px;padding:4px 9px">${x}</span>`).join('')}</div>`:'';}
 function tabShow(){const c=CH;
   const counter=(k,l)=>`<div class="card counter"><div class="l">${l}</div><div class="v">${fmt(c[k])}</div><div class="quick">${[-1000,-100,100,1000,10000].map(n=>`<button ${A(()=>{CH[k]=Math.max(0,(+CH[k]||0)+n);save();render();})}>${n>0?'+':''}${fmt(n)}</button>`).join('')}<button ${A(()=>setCounter(k,l))}>✏️</button></div></div>`;
   const unopened=c.boxes.filter(b=>!b.opened).length;
-  return `${counter('views','👁 Views')}<div class="grid2">${['followers','favorites'].map(k=>`<div class="card counter"><div class="l">${k==='followers'?'👥 Followers':'❤️ Favorites'}</div><div class="v" style="font-size:28px">${fmt(c[k])}</div><div class="quick"><button ${A(()=>{CH[k]=Math.max(0,(+CH[k]||0)-1);save();render();})}>−</button><button ${A(()=>{CH[k]=(+CH[k]||0)+1;save();render();})}>+</button><button ${A(()=>setCounter(k,k))}>✏️</button></div></div>`).join('')}</div>
-  <div class="card"><h3>🏆 Achievements (${c.ach.length}) <button class="btn gold" style="padding:5px 10px" ${A(addAch)}>+ New</button></h3>${c.ach.map((a,i)=>`<div class="ach"><div class="t">🏆 ${esc(a.t)}</div>${a.d?`<div class="d">${esc(a.d)}</div>`:''}<div class="m"><span>${esc(a.date)}${a.box?' · '+TIERS[a.box][0]+' '+TIERS[a.box][1]+' Box':''}</span><span ${A(()=>{if(confirm('Delete this achievement?')){CH.ach.splice(i,1);save();render();}})}>🗑</span></div></div>`).join('')||'<div class="empty">No achievements yet. Do something stupid and impressive.</div>'}</div>
-  <div class="card"><h3>📦 Loot Boxes${unopened?` · ${unopened} unopened`:''} <button class="btn gold" style="padding:5px 10px" ${A(()=>addBox())}>+ Box</button></h3>${c.boxes.map((b,i)=>`<div class="box ${b.opened?'opened':''}"><div class="e">${TIERS[b.tier][0]}</div><div class="n"><b>${TIERS[b.tier][1]} Box</b><small>${b.opened?esc(b.contents||'Opened'):'From: '+esc(b.from||'—')}</small></div>${b.opened?`<button class="btn" style="padding:5px 9px" ${A(()=>openBox(i,true))}>✏️</button>`:`<button class="btn hot" ${A(()=>openBox(i))}>Open</button>`}<button class="x tag" style="background:none;margin:0;padding:4px" ${A(()=>{if(confirm('Remove this box?')){CH.boxes.splice(i,1);save();render();}})}>✕</button></div>`).join('')||'<div class="empty">No boxes. Earn some achievements.</div>'}</div>`;}
+  return `<div class="card" style="text-align:center;background:linear-gradient(135deg,#2a1240,#40124a);border-color:#5a2a6a"><div style="font-size:40px">🏆</div><div class="counter"><div class="v">${c.ach.length}</div><div class="l">Achievements unlocked</div></div><button class="btn gold w" ${A(addAch)}>+ New Achievement</button></div>
+  ${c.ach.map((a,i)=>`<div class="ach" ${A(()=>achDetail(i))}><div class="t">🏆 ${esc(a.t)}</div>${a.d?`<div class="d">${esc(a.d)}</div>`:''}${rewardChips(a)}<div class="m"><span>${esc(a.date)}</span><span>›</span></div></div>`).join('')||'<div class="empty">No achievements yet. Do something stupid and impressive.</div>'}
+  <div class="card" style="margin-top:14px"><h3>📦 Loot Boxes${unopened?` · ${unopened} unopened`:''} <button class="btn gold" style="padding:5px 10px" ${A(()=>addBox())}>+ Box</button></h3>${c.boxes.map((b,i)=>`<div class="box ${b.opened?'opened':''}"><div class="e">${TIERS[b.tier][0]}</div><div class="n"><b>${TIERS[b.tier][1]} Box</b><small>${b.opened?esc(b.contents||'Opened'):'From: '+esc(b.from||'—')}</small></div>${b.opened?`<button class="btn" style="padding:5px 9px" ${A(()=>openBox(i,true))}>✏️</button>`:`<button class="btn hot" ${A(()=>openBox(i))}>Open</button>`}<button class="x tag" style="background:none;margin:0;padding:4px" ${A(()=>{if(confirm('Remove this box?')){CH.boxes.splice(i,1);save();render();}})}>✕</button></div>`).join('')||'<div class="empty">No boxes. Earn some achievements.</div>'}</div>
+  <h3 style="margin:18px 4px 8px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan)">📺 The Show</h3>
+  ${counter('views','👁 Views')}<div class="grid2">${['followers','favorites'].map(k=>`<div class="card counter"><div class="l">${k==='followers'?'👥 Followers':'❤️ Favorites'}</div><div class="v" style="font-size:28px">${fmt(c[k])}</div><div class="quick"><button ${A(()=>{CH[k]=Math.max(0,(+CH[k]||0)-1);save();render();})}>−</button><button ${A(()=>{CH[k]=(+CH[k]||0)+1;save();render();})}>+</button><button ${A(()=>setCounter(k,k))}>✏️</button></div></div>`).join('')}</div>`;}
 function setCounter(k,l){openModal(`<h2>Set ${esc(l)}</h2><input class="in" id="cv" type="number" inputmode="numeric" value="${CH[k]}"><button class="btn hot w" ${A(()=>{CH[k]=Math.max(0,+$('#cv').value||0);save();closeModal();render();},'m')}>Save</button>`);setTimeout(()=>$('#cv').select(),50);}
 function tierPicker(sel){return `<div class="chips">${Object.entries(TIERS).map(([k,[e,n]])=>`<button class="chip ${sel===k?'on':''}" data-tier="${k}" ${A(el=>{document.querySelectorAll('[data-tier]').forEach(x=>x.classList.toggle('on',x===el&&!el.classList.contains('on')));},'m')}>${e} ${n}</button>`).join('')}</div>`;}
 const pickedTier=()=>{const el=document.querySelector('[data-tier].on');return el?el.dataset.tier:null;};
-function addAch(){openModal(`<h2>🏆 New Achievement</h2><div class="ach"><div class="t">${ANNOUNCE[Math.floor(Math.random()*ANNOUNCE.length)]}</div></div>
-  <label class="f">Title<input class="in" id="at" placeholder="e.g. Smush!"></label><label class="f" style="margin-top:8px">Description (the AI's snarky text)<input class="in" id="ad" placeholder="You did a thing. Nobody is impressed."></label>
-  <label class="f" style="margin-top:10px">Reward box (optional)</label>${tierPicker(null)}
-  <button class="btn hot w" ${A(()=>{const t=$('#at').value.trim();if(!t)return toastMsg('Give it a title.');const box=pickedTier();CH.ach.unshift({t,d:$('#ad').value.trim(),date:today(),box});if(box)CH.boxes.unshift({tier:box,from:t,opened:false,contents:''});CH.views=(+CH.views||0);save();closeModal();render();burst(['🏆','✨','⭐']);},'m')}>Unlock</button>`);setTimeout(()=>$('#at').focus(),50);}
+let DRAFT={};
+function addAch(){DRAFT={};
+  openModal(`<h2>🏆 New Achievement</h2><div class="ach"><div class="t">${ANNOUNCE[Math.floor(Math.random()*ANNOUNCE.length)]}</div></div>
+  <label class="f">Title<input class="in" id="at" placeholder="e.g. Wo bin ich hier eigentlich?"></label>
+  <label class="f" style="margin-top:8px">Description (the AI's snarky text)<input class="in" id="ad" placeholder="You did a thing. Nobody is impressed."></label>
+  <h3 style="margin:16px 0 6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan)">Rewards</h3>
+  <label class="f">Items (comma separated) — go straight into your bag<input class="in" id="ai" placeholder="e.g. Rollator, 50 gold"></label>
+  <label class="f" style="margin-top:10px">Stat bonuses — added to your ability scores</label>
+  <div class="grid3" style="margin-top:4px">${STATS.map(s=>`<div class="mini" style="padding:6px"><div class="l">${s}</div><div class="qty" style="justify-content:center"><button ${A(()=>{DRAFT[s]=(DRAFT[s]||0)-1;$('#dr_'+s).textContent=sgn(DRAFT[s]);},'m')}>−</button><span id="dr_${s}" style="min-width:28px">+0</span><button ${A(()=>{DRAFT[s]=(DRAFT[s]||0)+1;$('#dr_'+s).textContent=sgn(DRAFT[s]);},'m')}>+</button></div></div>`).join('')}</div>
+  <label class="f" style="margin-top:10px">Other reward (feature, title, skill…)<input class="in" id="ao" placeholder="e.g. Advantage on Insight vs. salespeople"></label>
+  <label class="f" style="margin-top:10px">Loot box (optional)</label>${tierPicker(null)}
+  <button class="btn hot w" style="margin-top:14px" ${A(()=>{const t=$('#at').value.trim();if(!t)return toastMsg('Give it a title.');
+    const items=$('#ai').value.split(/[,;]/).map(x=>x.trim()).filter(Boolean);const stats={};STATS.forEach(s=>{if(DRAFT[s])stats[s]=DRAFT[s];});
+    unlockAch(CH,{t,d:$('#ad').value.trim(),items,stats,other:$('#ao').value.trim(),box:pickedTier()});save();closeModal();render();burst(['🏆','✨','⭐']);},'m')}>🏆 Unlock</button>`);setTimeout(()=>$('#at').focus(),50);}
+function unlockAch(ch,a){a.id=uid();a.date=a.date||today();ch.ach.unshift(a);
+  Object.entries(a.stats||{}).forEach(([s,v])=>{ch.st[s]=(+ch.st[s]||10)+v;});
+  (a.items||[]).forEach(n=>{const m=n.match(/^(\d+)\s*(gold|gp|g|gold pieces)$/i);if(m)ch.gold=(+ch.gold||0)+(+m[1]);else ch.inv.push({n,q:1,d:'Reward: '+a.t,eq:false});});
+  if(a.box)ch.boxes.unshift({tier:a.box,from:a.t,opened:false,contents:''});}
+function achDetail(i){const a=CH.ach[i];const hasStats=Object.values(a.stats||{}).some(Boolean);
+  openModal(`<div style="text-align:center;font-size:56px">🏆</div><div class="ach"><div class="t" style="font-size:18px">${esc(a.t)}</div>${a.d?`<div class="d">${esc(a.d)}</div>`:''}${rewardChips(a)}<div class="m"><span>Unlocked ${esc(a.date)}</span></div></div>
+  <label class="f">Title<input class="in" id="et" value="${esc(a.t)}"></label><label class="f" style="margin-top:8px">Description<input class="in" id="ed" value="${esc(a.d)}"></label><label class="f" style="margin-top:8px">Date<input class="in" id="edt" value="${esc(a.date)}"></label>
+  <button class="btn hot w" ${A(()=>{a.t=$('#et').value.trim()||a.t;a.d=$('#ed').value.trim();a.date=$('#edt').value.trim();save();closeModal();render();},'m')}>Save</button>
+  <button class="btn red w" ${A(()=>{CH.ach.splice(i,1);save();closeModal();render();},'m')}>🗑 Delete achievement</button>
+  ${hasStats?`<button class="btn red w" ${A(()=>{Object.entries(a.stats).forEach(([s,v])=>{CH.st[s]=(+CH.st[s]||10)-v;});CH.ach.splice(i,1);save();closeModal();render();},'m')}>🗑 Delete and undo stat bonus</button>`:''}
+  <div class="empty">Deleting does not remove reward items from your bag.</div>`);}
 function addBox(){openModal(`<h2>📦 New Loot Box</h2>${tierPicker('bronze')}<label class="f" style="margin-top:10px">From (achievement, sponsor…)<input class="in" id="bf"></label><button class="btn hot w" ${A(()=>{CH.boxes.unshift({tier:pickedTier()||'bronze',from:$('#bf').value.trim(),opened:false,contents:''});save();closeModal();render();},'m')}>Add box</button>`);}
 function openBox(i,edit){const b=CH.boxes[i];if(!edit)burst([TIERS[b.tier][0],'✨','💰','🎉']);
   openModal(`<div style="text-align:center;font-size:72px">${TIERS[b.tier][0]}</div><h2 style="text-align:center">${TIERS[b.tier][1]} Box${edit?'':' opened!'}</h2><label class="f">What was inside? (the DM tells you)</label><input class="in" id="bc" value="${esc(b.contents)}" placeholder="e.g. Potion of Healing, 50 gold">
