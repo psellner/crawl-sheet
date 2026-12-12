@@ -156,6 +156,7 @@ textarea.in{min-height:55vh;resize:vertical;line-height:1.45}
   <main id="main"></main>
   <nav id="nav">
     <button data-tab="sheet"><b>🧙</b>Sheet</button>
+    <button data-tab="combat"><b>⚔️</b>Fight</button>
     <button data-tab="skills"><b>🎯</b>Skills</button>
     <button data-tab="gear"><b>🎒</b>Gear</button>
     <button data-tab="show"><b>📺</b>Show</button>
@@ -192,7 +193,7 @@ const TIERS={bronze:['🥉','Bronze'],silver:['🥈','Silver'],gold:['🥇','Gol
 const ANNOUNCE=['Congratulations, Crawler!','New achievement!','The viewers are thrilled.','Well, well, well.','Our sponsors have taken notice.'];
 const blank=()=>({id:uid(),name:'New Crawler',age:'',occupation:'',cls:'',race:'',level:1,xp:0,hp:{cur:10,max:10,temp:0},ac:10,speed:30,initBonus:0,
   st:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{},skills:{},hobbies:[],perks:[],flaws:[],conds:[],exh:0,death:{s:0,f:0},
-  gold:0,inv:[],abil:[],atk:[{n:'Unarmed Strike',st:'STR',prof:true,b:0,dmg:'1',type:'bludgeoning',addMod:true}],spellSt:'INT',views:0,followers:0,favorites:0,ach:[],boxes:[],notes:'',rolls:[]});
+  gold:0,inv:[],abil:[],atk:[{id:uid(),n:'Unarmed Strike',e:'👊',st:'STR',prof:true,b:0,dmg:'1',type:'bludgeoning',addMod:true,props:'',vers:'',range:'',ammo:null,notes:''}],spellSt:'INT',views:0,followers:0,favorites:0,ach:[],boxes:[],notes:'',rolls:[]});
 const arnold=()=>Object.assign(blank(),{name:'Arnold',age:70,occupation:'Frisör',hp:{cur:1,max:1,temp:0},ac:11,
   st:{STR:10,DEX:12,CON:10,INT:14,WIS:10,CHA:10},hobbies:['Briefmarken sammeln'],perks:['Rabattsammler'],flaws:['Demenz']});
 
@@ -217,13 +218,13 @@ const skillB=([n,s])=>smod(s)+(CH.skills[n]||0)*prof();
 const initB=()=>smod('DEX')+(+CH.initBonus||0);
 const atkMod=a=>a.st==='FIN'?Math.max(smod('STR'),smod('DEX')):a.st==='NONE'?0:smod(a.st);
 const atkBonus=a=>atkMod(a)+(a.prof?prof():0)+(+a.b||0);
-const dmgStr=a=>{const m=a.addMod!==false?atkMod(a):0;return (a.dmg||'0')+(m?sgn(m):'');};
+const dmgStr=(a,two)=>{const m=a.addMod!==false?atkMod(a):0;return ((two?a.vers:a.dmg)||'0')+(m?sgn(m):'');};
 const spellAtk=()=>smod(CH.spellSt||'INT')+prof(), spellDC=()=>8+spellAtk();
 
 // ---------- binding ----------
 function setPath(o,path,v){const ks=path.split('.');let t=o;for(let i=0;i<ks.length-1;i++)t=t[ks[i]];t[ks[ks.length-1]]=v;}
 document.addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;let v=el.value;if(el.type==='number'){if(v===''||isNaN(+v))return;v=+v;}setPath(CH,k,v);save();live();});
-const DER={mod:s=>sgn(smod(s)),init:()=>sgn(initB()),prof:()=>sgn(prof()),hpmax:()=>'/ '+CH.hp.max,atk:i=>'🎯 '+sgn(atkBonus(CH.atk[i])),dmg:i=>'💥 '+dmgStr(CH.atk[i]),dc:()=>spellDC(),satk:()=>sgn(spellAtk())};
+const DER={mod:s=>sgn(smod(s)),init:()=>sgn(initB()),prof:()=>sgn(prof()),hpmax:()=>'/ '+CH.hp.max,atk:i=>'🎯 '+sgn(atkBonus(CH.atk[i])),dmg:i=>'💥 '+(CH.atk[i].vers?'1H ':'')+dmgStr(CH.atk[i]),vers:i=>'💥 2H '+dmgStr(CH.atk[i],true),dc:()=>spellDC(),satk:()=>sgn(spellAtk())};
 function live(){$('#hWho').innerHTML=headerHtml();document.querySelectorAll('[data-d]').forEach(el=>{const [f,a]=el.dataset.d.split(':');el.textContent=DER[f](a);});const bar=$('#hpbar');if(bar)bar.style.width=clamp(CH.hp.cur/(+CH.hp.max||1)*100,0,100)+'%';}
 function headerHtml(){return `${esc(CH.name)||'Unnamed'}<span class="sub">Lvl ${esc(CH.level)} ${esc(CH.cls)}${CH.occupation?' · '+esc(CH.occupation):''}${CH.age?' · '+esc(CH.age)+' yrs':''}</span>`;}
 
@@ -233,9 +234,9 @@ function showRoll(r){const el=$('#roll');clearTimeout(rollT);
   const cls=r.nat===20?'crit':r.nat===1?'fail':'';
   const msg=r.nat===20?'NATURAL 20! The crowd goes wild!':r.nat===1?'Natural 1. That’s going in the blooper reel.':'';
   el.innerHTML=`<div class="rc ${cls}"><div class="lbl">${esc(r.label)}${r.mode!=='norm'?' · '+(r.mode==='adv'?'Advantage':'Disadvantage'):''}</div><div class="tot">🎲 ${r.total}</div><div class="det">${esc(r.detail)}</div>${msg?`<div class="msg">${msg}</div>`:''}
-  ${r.dmg?`<button class="btn ${r.nat===20?'gold':'red'}" style="width:100%;margin-top:8px" ${A(r.dmg,'r')}>💥 ${r.nat===20?'Roll CRIT damage (dice ×2)':'Roll damage'}</button>`:''}
+  ${r.dmgs?`<div class="row" style="margin-top:8px">${r.dmgs.map(d=>`<button class="btn grow ${r.nat===20?'gold':'red'}" ${A(d.f,'r')}>💥 ${r.nat===20?'CRIT ':''}${d.l||'Roll damage'}${r.nat===20?' (×2 dice)':''}</button>`).join('')}</div>`:''}
   ${r.d20?`<div class="row" style="margin-top:8px"><button class="btn grow" ${A(()=>r.re('adv'),'r')}>↻ Adv</button><button class="btn grow" ${A(()=>r.re('dis'),'r')}>↻ Dis</button><button class="btn grow" ${A(()=>r.re('norm'),'r')}>↻ Again</button></div>`:''}</div>`;
-  el.classList.add('on');rollT=setTimeout(()=>el.classList.remove('on'),r.dmg?9000:r.d20?6000:4500);
+  el.classList.add('on');rollT=setTimeout(()=>el.classList.remove('on'),r.dmgs?9000:r.d20?6000:4500);
   CH.rolls.unshift({l:r.label,t:r.total,d:r.detail,at:Date.now()});CH.rolls.length=Math.min(CH.rolls.length,40);save();
   if(navigator.vibrate)navigator.vibrate(r.nat===20?[30,40,30]:20);}
 $('#roll').addEventListener('click',e=>{if(!e.target.closest('button'))$('#roll').classList.remove('on');});
@@ -246,11 +247,13 @@ function rollTerms(f,crit){const terms=String(f||'').replace(/\s/g,'').match(/[+
     if(m){const n=clamp((+m[1]||1)*(crit?2:1),1,100),sd=clamp(+m[2],2,1000);const rs=Array.from({length:n},()=>R(sd));t+=sign*rs.reduce((x,y)=>x+y,0);parts.push(`${sign<0?'−':''}${n}d${sd}[${rs.join(',')}]`);}
     else if(body!==''&&!isNaN(+body)){t+=sign*+body;parts.push(sgn(sign*+body));}}
   return {t,d:parts.join(' ')};}
-function attack(i,mode){const a=CH.atk[i];if(!a)return;mode=mode||ADV;const x=R(20),y=R(20);const nat=mode==='adv'?Math.max(x,y):mode==='dis'?Math.min(x,y):x;const bonus=atkBonus(a);
-  showRoll({label:(a.n||'Attack')+' · to hit',bonus,mode,d20:true,nat,total:nat+bonus,re:m=>attack(i,m),dmg:()=>damage(i,nat===20),
+function attack(i,mode,noAmmo){const a=CH.atk[i];if(!a)return;mode=mode||ADV;const x=R(20),y=R(20);const nat=mode==='adv'?Math.max(x,y):mode==='dis'?Math.min(x,y):x;const bonus=atkBonus(a);
+  let ammoTxt='';if(a.ammo!=null&&!noAmmo){if(a.ammo>0){a.ammo--;ammoTxt=` · ${a.ammo} ammo left`;}else ammoTxt=' · OUT OF AMMO!';save();if(TAB==='combat')render();}
+  const crit=nat===20;const dmgs=[{l:a.vers?'1-handed':'',f:()=>damage(i,crit,false)}];if(a.vers)dmgs.push({l:'2-handed',f:()=>damage(i,crit,true)});
+  showRoll({label:(a.n||'Attack')+' · to hit'+ammoTxt,bonus,mode,d20:true,nat,total:nat+bonus,re:m=>attack(i,m,true),dmgs,
     detail:(mode==='norm'?`d20 (${x})`:`d20 (${x}, ${y}) → ${nat}`)+` ${sgn(bonus)}`});}
-function damage(i,crit){const a=CH.atk[i];if(!a)return;const r=rollTerms(a.dmg,crit);const m=a.addMod!==false?atkMod(a):0;const total=Math.max(0,r.t+m);
-  showRoll({label:(a.n||'Attack')+' · damage'+(crit?' (CRIT!)':''),mode:'norm',d20:false,nat:0,total,detail:`${r.d||'0'}${m?' '+sgn(m)+' mod':''}${a.type?' · '+a.type:''}`});}
+function damage(i,crit,two){const a=CH.atk[i];if(!a)return;const r=rollTerms(two&&a.vers?a.vers:a.dmg,crit);const m=a.addMod!==false?atkMod(a):0;const total=Math.max(0,r.t+m);
+  showRoll({label:(a.n||'Attack')+' · damage'+(two&&a.vers?' (2H)':'')+(crit?' (CRIT!)':''),mode:'norm',d20:false,nat:0,total,detail:`${r.d||'0'}${m?' '+sgn(m)+' mod':''}${a.type?' · '+a.type:''}`});}
 function rollFormula(f,label){const m=String(f).replace(/\s/g,'').toLowerCase().match(/^(\d*)d(\d+)([+-]\d+)?$/);if(!m){toastMsg('Use a format like 2d6+3');return;}
   const n=clamp(+m[1]||1,1,50),s=clamp(+m[2],2,1000),b=+(m[3]||0);const rs=Array.from({length:n},()=>R(s));const t=rs.reduce((x,y)=>x+y,0)+b;
   if(n===1&&s===20)return check(label||'d20',b);
@@ -320,16 +323,6 @@ function tabSheet(){const c=CH,hpPct=clamp(c.hp.cur/(+c.hp.max||1)*100,0,100);
     <div class="mini"><div class="l">SPEED</div><input type="number" inputmode="numeric" data-k="speed" value="${esc(c.speed)}"></div>
     <div class="mini"><div class="l">PROF</div><div class="v" data-d="prof">${sgn(prof())}</div></div>
   </div>
-  <div class="card"><h3>⚔️ Attacks <button class="btn gold" style="padding:5px 10px" ${A(()=>{CH.atk.push({n:'',st:'FIN',prof:true,b:0,dmg:'1d6',type:'',addMod:true});save();render();setTimeout(()=>{const a=document.querySelectorAll('.atk .nm');a[a.length-1]&&a[a.length-1].focus();},50);})}>+ Add</button></h3>
-    ${c.atk.map((a,i)=>`<div class="item atk"><div class="top"><input class="nm" data-k="atk.${i}.n" value="${esc(a.n)}" placeholder="Weapon / attack"></div>
-      <div class="grid2" style="margin:6px 0"><button class="btn hot" data-d="atk:${i}" ${A(()=>attack(i))}>🎯 ${sgn(atkBonus(a))}</button><button class="btn red" data-d="dmg:${i}" ${A(()=>damage(i,false))}>💥 ${esc(dmgStr(a))}</button></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap"><select class="sel" data-k="atk.${i}.st">${[['STR','STR'],['DEX','DEX'],['FIN','Finesse'],['INT','INT'],['WIS','WIS'],['CHA','CHA'],['NONE','none']].map(([k,l])=>`<option value="${k}" ${a.st===k?'selected':''}>${l}</option>`).join('')}</select>
-        <button class="chip ${a.prof?'on2':''}" ${A(()=>{a.prof=!a.prof;save();render();})}>${a.prof?'✓ ':''}Prof</button>
-        <button class="chip ${a.addMod!==false?'on2':''}" ${A(()=>{a.addMod=a.addMod===false;save();render();})}>${a.addMod!==false?'✓ ':''}+mod dmg</button>
-        <label class="f" style="display:flex;align-items:center;gap:4px">bonus<input class="sel" style="width:48px;text-align:center" type="number" inputmode="numeric" data-k="atk.${i}.b" value="${esc(a.b||0)}"></label></div>
-      <div class="row" style="gap:6px;margin-top:6px"><input class="sel grow" data-k="atk.${i}.dmg" value="${esc(a.dmg)}" placeholder="Damage dice, e.g. 1d8"><input class="sel grow" data-k="atk.${i}.type" value="${esc(a.type)}" placeholder="Type (slashing…)"><button class="star on" style="font-size:16px" ${A(()=>{if(confirm('Delete this attack?')){CH.atk.splice(i,1);save();render();}})}>✕</button></div></div>`).join('')||'<div class="empty">No attacks. Pacifist run?</div>'}
-    <div class="row" style="margin-top:10px;font-size:13px;color:var(--dim);gap:6px;flex-wrap:wrap">✨ Spellcasting <select class="sel" data-k="spellSt">${['INT','WIS','CHA'].map(k=>`<option ${CH.spellSt===k?'selected':''}>${k}</option>`).join('')}</select> Save DC <b style="color:var(--ink)" data-d="dc">${spellDC()}</b> · Spell attack <b class="chip" style="color:var(--ink)" data-d="satk" ${A(()=>check('Spell attack',spellAtk()))}>${sgn(spellAtk())}</b></div>
-  </div>
   <div class="card"><h3>Ability Scores <span style="color:var(--dim);letter-spacing:0;text-transform:none;font-weight:600">tap to roll</span></h3>
     <div class="grid3">${STATS.map(s=>`<div class="stat" ${A(el=>{check(STATN[s]+' check',smod(s));})}><div class="l">${s}</div><div class="mod" data-d="mod:${s}">${sgn(smod(s))}</div><input type="number" inputmode="numeric" data-k="st.${s}" value="${esc(c.st[s])}" onclick="event.stopPropagation()"></div>`).join('')}</div>
   </div>
@@ -339,6 +332,54 @@ function tabSheet(){const c=CH,hpPct=clamp(c.hp.cur/(+c.hp.max||1)*100,0,100);
   <div class="card"><h3>Conditions</h3><div class="chips">${CONDS.map(k=>`<button class="chip ${c.conds.includes(k)?'on':''}" ${A(()=>{const i=CH.conds.indexOf(k);i>=0?CH.conds.splice(i,1):CH.conds.push(k);save();render();})}>${k}</button>`).join('')}</div>
     <label class="f" style="margin-top:10px">Exhaustion level</label>${stepper('exh',c.exh,0,6)}</div>`;}
 
+const WPN=[
+ ['Improvised & odd',[['Unarmed Strike','👊','1','bludgeoning','STR',''],['Improvised Weapon','🪑','1d4','bludgeoning','STR',''],['Hairdressing Scissors','✂️','1d4','piercing','FIN','finesse, light'],['Walking Cane','🦯','1d4','bludgeoning','STR',''],['Frying Pan','🍳','1d4','bludgeoning','STR','light'],['Folding Chair','🪑','1d6','bludgeoning','STR','two-handed'],['Hairdryer (thrown)','💨','1d4','bludgeoning','DEX','thrown','','10/30']]],
+ ['Simple melee',[['Club','🏏','1d4','bludgeoning','STR','light'],['Dagger','🗡️','1d4','piercing','FIN','finesse, light, thrown','','20/60'],['Greatclub','🏏','1d8','bludgeoning','STR','two-handed'],['Handaxe','🪓','1d6','slashing','STR','light, thrown','','20/60'],['Javelin','🔱','1d6','piercing','STR','thrown','','30/120'],['Light Hammer','🔨','1d4','bludgeoning','STR','light, thrown','','20/60'],['Mace','🔨','1d6','bludgeoning','STR',''],['Quarterstaff','🪄','1d6','bludgeoning','STR','versatile','1d8'],['Sickle','🌙','1d4','slashing','STR','light'],['Spear','🔱','1d6','piercing','STR','thrown, versatile','1d8','20/60']]],
+ ['Simple ranged',[['Light Crossbow','🏹','1d8','piercing','DEX','ammunition, loading, two-handed','','80/320',20],['Dart','🎯','1d4','piercing','FIN','finesse, thrown','','20/60',10],['Shortbow','🏹','1d6','piercing','DEX','ammunition, two-handed','','80/320',20],['Sling','🪨','1d4','bludgeoning','DEX','ammunition','','30/120',20]]],
+ ['Martial melee',[['Battleaxe','🪓','1d8','slashing','STR','versatile','1d10'],['Flail','⛓️','1d8','bludgeoning','STR',''],['Glaive','⚔️','1d10','slashing','STR','heavy, reach, two-handed'],['Greataxe','🪓','1d12','slashing','STR','heavy, two-handed'],['Greatsword','⚔️','2d6','slashing','STR','heavy, two-handed'],['Halberd','⚔️','1d10','slashing','STR','heavy, reach, two-handed'],['Lance','🔱','1d12','piercing','STR','reach, special'],['Longsword','⚔️','1d8','slashing','STR','versatile','1d10'],['Maul','🔨','2d6','bludgeoning','STR','heavy, two-handed'],['Morningstar','⭐','1d8','piercing','STR',''],['Pike','🔱','1d10','piercing','STR','heavy, reach, two-handed'],['Rapier','🤺','1d8','piercing','FIN','finesse'],['Scimitar','🗡️','1d6','slashing','FIN','finesse, light'],['Shortsword','🗡️','1d6','piercing','FIN','finesse, light'],['Trident','🔱','1d6','piercing','STR','thrown, versatile','1d8','20/60'],['War Pick','⛏️','1d8','piercing','STR',''],['Warhammer','🔨','1d8','bludgeoning','STR','versatile','1d10'],['Whip','➰','1d4','slashing','FIN','finesse, reach']]],
+ ['Martial ranged',[['Blowgun','🎋','1','piercing','DEX','ammunition, loading','','25/100',20],['Hand Crossbow','🏹','1d6','piercing','DEX','ammunition, light, loading','','30/120',20],['Heavy Crossbow','🏹','1d10','piercing','DEX','ammunition, heavy, loading, two-handed','','100/400',20],['Longbow','🏹','1d8','piercing','DEX','ammunition, heavy, two-handed','','150/600',20]]]
+];
+const OPEN=new Set();
+function addAttack(w){const a={id:uid(),n:'',e:'⚔️',st:'STR',prof:true,b:0,dmg:'1d6',type:'',addMod:true,props:'',vers:'',range:'',ammo:null,notes:''};
+  if(w){Object.assign(a,{n:w[0],e:w[1],dmg:w[2],type:w[3],st:w[4],props:w[5]||'',vers:w[6]||'',range:w[7]||'',ammo:w[8]!=null?w[8]:null});}else OPEN.add(a.id);
+  CH.atk.push(a);save();closeModal();TAB='combat';render();setTimeout(()=>{const els=document.querySelectorAll('.atk');els.length&&els[els.length-1].scrollIntoView({behavior:'smooth',block:'center'});},60);}
+function openWeaponPicker(){const list=(q)=>WPN.map(([g,ws])=>{const f=ws.filter(w=>!q||w[0].toLowerCase().includes(q));return f.length?`<h3 style="margin:14px 0 4px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan)">${g}</h3>`+f.map(w=>`<button class="tag" style="width:100%;border:none;text-align:left" ${A(()=>addAttack(w),'m')}><span style="font-size:22px">${w[1]}</span><span style="flex:1"><b>${w[0]}</b><small style="display:block;color:var(--dim)">${w[2]}${w[6]?' ('+w[6]+' 2H)':''} ${w[3]}${w[5]?' · '+w[5]:''}${w[7]?' · '+w[7]+' ft':''}</small></span></button>`).join(''):'';}).join('');
+  openModal(`<h2>⚔️ Add an attack</h2><button class="btn gold" style="width:100%" ${A(()=>addAttack(null),'m')}>✏️ Custom attack / spell / claw…</button><input class="in" id="wq" placeholder="Search weapons…" style="margin-top:10px"><div id="wl">${list('')}</div>`);
+  $('#wq').oninput=e=>{$('#wl').innerHTML=list(e.target.value.trim().toLowerCase());};}
+function attackCard(a,i){if(!a.id)a.id=uid();const open=OPEN.has(a.id);
+  const sum=[a.type,a.props,a.range?a.range+' ft':''].filter(Boolean).join(' · ');
+  const f=(k,ph,extra='')=>`<input class="sel grow" data-k="atk.${i}.${k}" value="${esc(a[k])}" placeholder="${ph}" ${extra}>`;
+  return `<div class="item atk"><div class="top"><span style="font-size:26px;width:34px;text-align:center">${esc(a.e||'⚔️')}</span><div style="flex:1;min-width:0"><b style="font-size:16px">${esc(a.n||'Unnamed attack')}</b><small style="display:block;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sum)||'&nbsp;'}</small></div>
+    <button class="btn" style="padding:6px 10px" ${A(()=>{open?OPEN.delete(a.id):OPEN.add(a.id);render();})}>${open?'✓ Done':'✏️'}</button></div>
+    <div style="display:grid;grid-template-columns:${a.vers?'1fr 1fr 1fr':'1fr 1fr'};gap:6px;margin:8px 0 2px"><button class="btn hot" data-d="atk:${i}" ${A(()=>attack(i))}>🎯 ${sgn(atkBonus(a))}</button><button class="btn red" data-d="dmg:${i}" ${A(()=>damage(i,false,false))}>💥 ${a.vers?'1H ':''}${esc(dmgStr(a))}</button>${a.vers?`<button class="btn red" data-d="vers:${i}" ${A(()=>damage(i,false,true))}>💥 2H ${esc(dmgStr(a,true))}</button>`:''}</div>
+    ${a.ammo!=null?`<div class="row" style="margin-top:6px;font-size:13px;color:var(--dim)"><span class="grow">🏹 Ammo (used up automatically on attack)</span><div class="qty"><button ${A(()=>{a.ammo=Math.max(0,a.ammo-1);save();render();})}>−</button><span style="color:${a.ammo?'var(--ink)':'var(--red)'}">${a.ammo}</span><button ${A(()=>{a.ammo++;save();render();})}>+</button><button ${A(()=>{a.ammo+=20;save();render();})} style="width:40px">+20</button></div></div>`:''}
+    ${!open&&a.notes?`<div style="font-size:13px;color:var(--dim);margin-top:6px">📝 ${esc(a.notes)}</div>`:''}
+    ${open?`<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:flex;flex-direction:column;gap:6px">
+      <div class="row" style="gap:6px"><input class="sel" style="width:52px;text-align:center" data-k="atk.${i}.e" value="${esc(a.e)}" maxlength="4">${f('n','Name')}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><select class="sel" data-k="atk.${i}.st">${[['STR','STR'],['DEX','DEX'],['FIN','Finesse (best of STR/DEX)'],['INT','INT'],['WIS','WIS'],['CHA','CHA'],['NONE','no stat']].map(([k,l])=>`<option value="${k}" ${a.st===k?'selected':''}>${l}</option>`).join('')}</select>
+        <button class="chip ${a.prof?'on2':''}" ${A(()=>{a.prof=!a.prof;save();render();})}>${a.prof?'✓ ':''}Proficient</button>
+        <button class="chip ${a.addMod!==false?'on2':''}" ${A(()=>{a.addMod=a.addMod===false;save();render();})}>${a.addMod!==false?'✓ ':''}Stat to damage</button></div>
+      <div class="row" style="gap:6px"><label class="f grow">Damage<input class="sel" style="width:100%" data-k="atk.${i}.dmg" value="${esc(a.dmg)}" placeholder="1d8"></label><label class="f grow">2-handed (opt.)<input class="sel" style="width:100%" data-k="atk.${i}.vers" value="${esc(a.vers)}" placeholder="1d10"></label><label class="f" style="width:64px">Bonus<input class="sel" style="width:100%;text-align:center" type="number" inputmode="numeric" data-k="atk.${i}.b" value="${esc(a.b||0)}"></label></div>
+      <div class="row" style="gap:6px">${f('type','Damage type')}${f('range','Range, e.g. 80/320')}</div>
+      <div class="row" style="gap:6px">${f('props','Properties (finesse, light, …)')}</div>
+      <div class="row" style="gap:6px">${f('notes','Notes (e.g. +1d6 fire vs undead)')}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="chip ${a.ammo!=null?'on2':''}" ${A(()=>{a.ammo=a.ammo==null?20:null;save();render();})}>${a.ammo!=null?'✓ ':''}Track ammo</button>
+        <button class="chip" ${i===0?'disabled style="opacity:.3"':''} ${A(()=>{if(i>0){CH.atk.splice(i-1,0,CH.atk.splice(i,1)[0]);save();render();}})}>↑ Up</button>
+        <button class="chip" ${A(()=>{if(i<CH.atk.length-1){CH.atk.splice(i+1,0,CH.atk.splice(i,1)[0]);save();render();}})}>↓ Down</button>
+        <button class="chip" ${A(()=>{const c=JSON.parse(JSON.stringify(a));c.id=uid();c.n+=' (copy)';CH.atk.splice(i+1,0,c);save();render();})}>⧉ Copy</button>
+        <button class="chip on" style="margin-left:auto" ${A(()=>{if(confirm('Delete '+(a.n||'this attack')+'?')){CH.atk.splice(i,1);save();render();}})}>🗑 Delete</button></div>
+    </div>`:''}</div>`;}
+function tabCombat(){const c=CH,hpPct=clamp(c.hp.cur/(+c.hp.max||1)*100,0,100);
+  return `<div class="grid4" style="margin-bottom:12px">
+    <div class="mini"><div class="l">HP</div><div class="v" style="color:${hpPct<=25?'var(--red)':'var(--ink)'}">${c.hp.cur}<span style="font-size:13px;color:var(--dim)">/${esc(c.hp.max)}</span></div></div>
+    <div class="mini"><div class="l">AC</div><div class="v">${esc(c.ac)}</div></div>
+    <div class="mini" ${A(()=>check('Initiative',initB()))}><div class="l">INIT 🎲</div><div class="v">${sgn(initB())}</div></div>
+    <div class="mini"><div class="l">PROF</div><div class="v">${sgn(prof())}</div></div></div>
+  <div class="card"><h3>⚔️ Attacks <button class="btn gold" style="padding:5px 10px" ${A(openWeaponPicker)}>+ Add</button></h3>
+    ${c.atk.map(attackCard).join('')||'<div class="empty">No attacks. Pacifist run?</div>'}
+    <div class="empty" style="text-align:left">🎯 rolls to hit, then offers damage (a natural 20 doubles the dice). 💥 rolls damage directly.</div></div>
+  <div class="card"><h3>✨ Spellcasting</h3><div class="row" style="gap:8px;flex-wrap:wrap"><select class="sel" data-k="spellSt">${['INT','WIS','CHA'].map(k=>`<option ${CH.spellSt===k?'selected':''}>${k}</option>`).join('')}</select>
+    <div class="mini grow"><div class="l">SAVE DC</div><div class="v" data-d="dc">${spellDC()}</div></div><div class="mini grow" ${A(()=>check('Spell attack',spellAtk()))}><div class="l">SPELL ATK 🎲</div><div class="v" data-d="satk">${sgn(spellAtk())}</div></div></div></div>`;}
 function tabSkills(){const c=CH;
   return `<div class="card"><h3>Saving Throws</h3>${STATS.map(s=>`<div class="skill"><button class="dot ${c.saves[s]?'p1':''}" ${A(()=>{CH.saves[s]=!CH.saves[s];save();render();})}></button><div class="n" ${A(()=>check(STATN[s]+' save',saveB(s)))}>${STATN[s]}</div><div class="b" ${A(()=>check(STATN[s]+' save',saveB(s)))}>${sgn(saveB(s))}</div></div>`).join('')}</div>
   <div class="card"><h3>Skills <span style="color:var(--dim);letter-spacing:0;text-transform:none;font-weight:600">● prof · ★ expertise</span></h3>${SKILLS.map(sk=>{const p=c.skills[sk[0]]||0;return `<div class="skill"><button class="dot p${p}" ${A(()=>{CH.skills[sk[0]]=((CH.skills[sk[0]]||0)+1)%3;save();render();})}>${p===2?'★':''}</button><div class="n" ${A(()=>check(sk[0],skillB(sk)))}>${sk[0]}<small>${sk[1]}</small></div><div class="b" ${A(()=>check(sk[0],skillB(sk)))}>${sgn(skillB(sk))}</div></div>`;}).join('')}
@@ -379,7 +420,7 @@ function burst(es){for(let i=0;i<18;i++){const s=document.createElement('div');s
 function tabNotes(){return `<div class="card"><h3>Notes</h3><textarea class="in" data-k="notes" placeholder="Session notes, NPCs, who owes you money, where you parked…">${esc(CH.notes)}</textarea></div>`;}
 
 // ---------- render ----------
-const TABS={sheet:tabSheet,skills:tabSkills,gear:tabGear,show:tabShow,notes:tabNotes};
+const TABS={sheet:tabSheet,combat:tabCombat,skills:tabSkills,gear:tabGear,show:tabShow,notes:tabNotes};
 function render(){ACTS.t={};const m=$('#main'),y=m.scrollTop;live();m.innerHTML=TABS[TAB]();m.scrollTop=y;
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===TAB));}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{TAB=b.dataset.tab;render();$('#main').scrollTop=0;});
