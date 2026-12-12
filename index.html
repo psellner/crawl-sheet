@@ -193,7 +193,7 @@ const TIERS={bronze:['🥉','Bronze'],silver:['🥈','Silver'],gold:['🥇','Gol
 const ANNOUNCE=['Congratulations, Crawler!','New achievement!','The viewers are thrilled.','Well, well, well.','Our sponsors have taken notice.'];
 const blank=()=>({id:uid(),name:'New Crawler',age:'',occupation:'',cls:'',race:'',level:1,xp:0,hp:{cur:10,max:10,temp:0},ac:10,speed:9,initBonus:0,
   st:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{},skills:{},hobbies:[],perks:[],flaws:[],conds:[],exh:0,death:{s:0,f:0},
-  gold:0,inv:[],abil:[],atk:[{id:uid(),n:'Unarmed Strike',e:'👊',st:'STR',prof:true,b:0,dmg:'1',type:'bludgeoning',addMod:true,props:'',vers:'',range:'',ammo:null,notes:''}],spellSt:'INT',views:0,followers:0,favorites:0,ach:[],boxes:[],notes:'',rolls:[]});
+  gold:0,inv:[],abil:[],spells:[],slots:{},atk:[{id:uid(),n:'Unarmed Strike',e:'👊',st:'STR',prof:true,b:0,dmg:'1',type:'bludgeoning',addMod:true,props:'',vers:'',range:'',ammo:null,notes:''}],spellSt:'INT',views:0,followers:0,favorites:0,ach:[],boxes:[],notes:'',rolls:[]});
 const arnold=()=>Object.assign(blank(),{name:'Arnold',age:70,occupation:'Frisör',hp:{cur:1,max:1,temp:0},ac:11,
   st:{STR:10,DEX:12,CON:10,INT:14,WIS:10,CHA:10},hobbies:['Briefmarken sammeln'],perks:['Rabattsammler'],flaws:['Demenz']});
 const arnoldFirst=()=>({t:'Wo bin ich hier eigentlich?',d:'Du hast vergessen, wo du bist. Demenz schlägt zu.',items:['Rollator'],stats:{CON:1},other:'',box:null,date:'12.12.2026'});
@@ -201,10 +201,20 @@ const arnoldFirst=()=>({t:'Wo bin ich hier eigentlich?',d:'Du hast vergessen, wo
 // ---------- storage ----------
 const KEY='crawlsheet_v1';
 let DB,CH,TAB='sheet',ADV='norm';
+function migrateSpells(c){const fix=t=>String(t||'').replace(/^bludgoning$/i,'bludgeoning').replace(/^psycic$/i,'psychic');
+    {c.spells=c.spells||[];c.slots=c.slots||{};const keep=[];
+      (c.atk||[]).forEach(a=>{a.type=fix(a.type);if(['INT','WIS','CHA'].includes(a.st)){const heal=/heal|cure|heil/i.test(a.n||'')&&!a.type;
+        const sp=Object.assign(newSpell(),{id:a.id||uid(),n:a.n,e:a.e||'✨',lvl:0,kind:heal?'heal':'attack',st:a.st===c.spellSt?'':a.st,dmg:a.dmg,type:a.type,addMod:a.addMod!==false,b:+a.b||0,range:a.range||'',notes:a.notes||''});
+        const ab=(c.abil||[]).find(x=>(x.n||'').trim().toLowerCase()===(a.n||'').trim().toLowerCase());
+        if(ab){sp.max=+ab.max||0;sp.used=+ab.used||0;sp.reset=ab.reset||'long';if(sp.max>0)sp.lvl=1;if(ab.d&&ab.d!==a.dmg)sp.notes=[sp.notes,ab.d].filter(Boolean).join(' · ');c.abil.splice(c.abil.indexOf(ab),1);}
+        c.spells.push(sp);}else keep.push(a);});
+      c.atk=keep;c.abil=(c.abil||[]).filter(x=>(x.n||'').trim()||(x.d||'').trim());}}
+
 function load(){try{DB=JSON.parse(localStorage.getItem(KEY));}catch(e){}
-  if(!DB||!DB.chars||!DB.chars.length){const a=arnold();unlockAch(a,arnoldFirst());DB={chars:[a],cur:a.id,mig1:1,mig2:1};}
+  if(!DB||!DB.chars||!DB.chars.length){const a=arnold();unlockAch(a,arnoldFirst());DB={chars:[a],cur:a.id,mig1:1,mig2:1,mig3:1};}
   CH=DB.chars.find(c=>c.id===DB.cur)||DB.chars[0];
   DB.chars.forEach(c=>{const b=blank();for(const k in b)if(c[k]===undefined)c[k]=b[k];});
+  if(!DB.mig3){DB.mig3=1;DB.chars.forEach(migrateSpells);}
   if(!DB.mig2){DB.mig2=1;const cv=v=>Math.round(+v*0.3*10)/10;DB.chars.forEach(c=>{if(+c.speed>=15)c.speed=cv(c.speed);(c.atk||[]).forEach(a=>{if(a.range)a.range=String(a.range).replace(/\d+(\.\d+)?/g,x=>String(cv(x)));});});}
   if(!DB.mig1){DB.mig1=1;const ar=DB.chars.find(c=>/^\s*arnold\s*$/i.test(c.name||''));if(ar&&!ar.ach.some(x=>/wo bin ich/i.test(x.t||'')))unlockAch(ar,arnoldFirst());saveNow();}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}
@@ -237,9 +247,9 @@ function showRoll(r){const el=$('#roll');clearTimeout(rollT);
   const cls=r.nat===20?'crit':r.nat===1?'fail':'';
   const msg=r.nat===20?'NATURAL 20! The crowd goes wild!':r.nat===1?'Natural 1. That’s going in the blooper reel.':'';
   el.innerHTML=`<div class="rc ${cls}"><div class="lbl">${esc(r.label)}${r.mode!=='norm'?' · '+(r.mode==='adv'?'Advantage':'Disadvantage'):''}</div><div class="tot">🎲 ${r.total}</div><div class="det">${esc(r.detail)}</div>${msg?`<div class="msg">${msg}</div>`:''}
-  ${r.dmgs?`<div class="row" style="margin-top:8px">${r.dmgs.map(d=>`<button class="btn grow ${r.nat===20?'gold':'red'}" ${A(d.f,'r')}>💥 ${r.nat===20?'CRIT ':''}${d.l||'Roll damage'}${r.nat===20?' (×2 dice)':''}</button>`).join('')}</div>`:''}
+  ${r.btns?`<div class="row" style="margin-top:8px">${r.btns.map(b=>`<button class="btn grow" style="background:#15402a;border-color:#256a45" ${A(b.f,'r')}>${b.l}</button>`).join('')}</div>`:''}${r.dmgs?`<div class="row" style="margin-top:8px">${r.dmgs.map(d=>`<button class="btn grow ${r.nat===20?'gold':'red'}" ${A(d.f,'r')}>💥 ${r.nat===20?'CRIT ':''}${d.l||'Roll damage'}${r.nat===20?' (×2 dice)':''}</button>`).join('')}</div>`:''}
   ${r.d20?`<div class="row" style="margin-top:8px"><button class="btn grow" ${A(()=>r.re('adv'),'r')}>↻ Adv</button><button class="btn grow" ${A(()=>r.re('dis'),'r')}>↻ Dis</button><button class="btn grow" ${A(()=>r.re('norm'),'r')}>↻ Again</button></div>`:''}</div>`;
-  el.classList.add('on');rollT=setTimeout(()=>el.classList.remove('on'),r.dmgs?9000:r.d20?6000:4500);
+  el.classList.add('on');rollT=setTimeout(()=>el.classList.remove('on'),r.dmgs||r.btns?9000:r.d20?6000:4500);
   CH.rolls.unshift({l:r.label,t:r.total,d:r.detail,at:Date.now()});CH.rolls.length=Math.min(CH.rolls.length,40);save();
   if(navigator.vibrate)navigator.vibrate(r.nat===20?[30,40,30]:20);}
 $('#roll').addEventListener('click',e=>{if(!e.target.closest('button'))$('#roll').classList.remove('on');});
@@ -290,13 +300,14 @@ async function exportJson(list,name){const data=JSON.stringify({app:'crawlsheet'
   try{const file=new File([data],fn,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:fn});return;}}catch(e){if(e.name==='AbortError')return;}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fn;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
 $('#fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const d=JSON.parse(t);const list=Array.isArray(d)?d:d.chars?d.chars:[d];let n=0;
-  list.forEach(c=>{if(!c||typeof c!=='object'||!c.st)return;const b=blank();const nc=Object.assign(b,c,{id:uid()});DB.chars.push(nc);n++;CH=nc;DB.cur=nc.id;});saveNow();closeModal();render();toastMsg(`Imported ${n} crawler${n===1?'':'s'}.`);}).catch(()=>toastMsg('That file did not look like a crawler sheet.'));e.target.value='';};
+  list.forEach(c=>{if(!c||typeof c!=='object'||!c.st)return;const b=blank();const wasNew=!c.spells;const nc=Object.assign(b,c,{id:uid()});if(wasNew)migrateSpells(nc);DB.chars.push(nc);n++;CH=nc;DB.cur=nc.id;});saveNow();closeModal();render();toastMsg(`Imported ${n} crawler${n===1?'':'s'}.`);}).catch(()=>toastMsg('That file did not look like a crawler sheet.'));e.target.value='';};
 $('#bChars').onclick=openChars;
 
 // ---------- HP ----------
 function dmg(n){n=Math.abs(+n||0);if(!n)return;const t=Math.min(CH.hp.temp,n);CH.hp.temp-=t;CH.hp.cur=Math.max(0,CH.hp.cur-(n-t));save();render();}
 function healHp(n){n=Math.abs(+n||0);if(!n)return;if(CH.hp.cur===0)CH.death={s:0,f:0};CH.hp.cur=Math.min(+CH.hp.max,CH.hp.cur+n);save();render();}
-function rest(long){if(long){CH.hp.cur=+CH.hp.max;CH.hp.temp=0;CH.death={s:0,f:0};if(CH.exh>0)CH.exh--;}
+function rest(long){if(long){CH.hp.cur=+CH.hp.max;CH.hp.temp=0;CH.death={s:0,f:0};if(CH.exh>0)CH.exh--;Object.values(CH.slots||{}).forEach(s=>s.used=0);}
+  (CH.spells||[]).forEach(sp=>{if(sp.reset==='long'&&long||sp.reset==='short')sp.used=0;});
   CH.abil.forEach(a=>{if(a.reset==='long'&&long||a.reset==='short')a.used=0;});save();render();toastMsg(long?'Long rest: HP full, abilities refreshed.':'Short rest: short-rest abilities refreshed.');}
 
 // ---------- tabs ----------
@@ -372,6 +383,99 @@ function attackCard(a,i){if(!a.id)a.id=uid();const open=OPEN.has(a.id);
         <button class="chip" ${A(()=>{const c=JSON.parse(JSON.stringify(a));c.id=uid();c.n+=' (copy)';CH.atk.splice(i+1,0,c);save();render();})}>⧉ Copy</button>
         <button class="chip on" style="margin-left:auto" ${A(()=>{if(confirm('Delete '+(a.n||'this attack')+'?')){CH.atk.splice(i,1);save();render();}})}>🗑 Delete</button></div>
     </div>`:''}</div>`;}
+// ---------- spells ----------
+const KINDS={attack:['🎯','Spell attack'],save:['🛡️','Saving throw'],auto:['💥','Auto-hit damage'],heal:['💚','Healing'],utility:['✨','Utility']};
+const LVLN=l=>+l===0?'Cantrip':'Level '+l;
+const SPELLS=[
+ ['Vicious Mockery','🗯️',0,'save','WIS','1d4','psychic',false,'18','Target has disadvantage on its next attack'],
+ ['Fire Bolt','🔥',0,'attack','','1d10','fire',false,'36',''],
+ ['Eldritch Blast','💜',0,'attack','','1d10','force',false,'36',''],
+ ['Ray of Frost','❄️',0,'attack','','1d8','cold',false,'18','Target speed −3 m'],
+ ['Sacred Flame','🕯️',0,'save','DEX','1d8','radiant',false,'18','No cover bonus'],
+ ['Healing Word','💚',1,'heal','','1d4','',true,'18','Bonus action'],
+ ['Cure Wounds','🩹',1,'heal','','1d8','',true,'touch',''],
+ ['Dissonant Whispers','🎶',1,'save','WIS','3d6','psychic',false,'18','Half on save; on fail target must flee'],
+ ['Thunderwave','🌩️',1,'save','CON','2d8','thunder',false,'self (4.5 m cube)','Half on save; push 3 m on fail'],
+ ['Magic Missile','✨',1,'auto','','3d4+3','force',false,'36','3 darts'],
+ ['Sleep','😴',1,'utility','','5d8','',false,'27','Puts creatures with that many HP to sleep'],
+ ['Shield','🛡️',1,'utility','','','',false,'self','Reaction: +5 AC until your next turn'],
+ ['Faerie Fire','🧚',1,'save','DEX','','',false,'18','Attacks vs. affected targets have advantage'],
+ ['Heroism','🦸',1,'utility','','','',false,'touch','Immune to fear, temp HP = your mod each turn']
+];
+const newSpell=()=>({id:uid(),n:'',e:'✨',lvl:0,kind:'attack',st:'',saveSt:'DEX',dmg:'',type:'',addMod:false,b:0,range:'',prep:true,max:0,used:0,reset:'long',notes:''});
+const spSt=sp=>sp.st||CH.spellSt||'CHA';
+const spAtk=sp=>smod(spSt(sp))+prof()+(+sp.b||0);
+const spDC=sp=>8+smod(spSt(sp))+prof()+(+sp.b||0);
+const spMod=sp=>sp.addMod?smod(spSt(sp)):0;
+const spDmgStr=sp=>(sp.dmg||'')+(spMod(sp)?sgn(spMod(sp)):'');
+const slotsTracked=()=>Object.values(CH.slots||{}).some(s=>+s.max>0);
+function spend(sp){
+  if(+sp.max>0){if((sp.used||0)<sp.max){sp.used=(sp.used||0)+1;return ` · ${sp.max-sp.used}/${sp.max} uses left`;}return ' · NO USES LEFT!';}
+  if(+sp.lvl>0&&slotsTracked()){for(let l=+sp.lvl;l<=9;l++){const s=CH.slots[l];if(s&&+s.max>(s.used||0)){s.used=(s.used||0)+1;return ` · L${l} slot used${l>sp.lvl?' (upcast)':''}`;}}return ' · NO SLOTS LEFT!';}
+  return '';}
+function afterSpend(){save();if(TAB==='combat')render();}
+function castSpell(i,mode,again){const sp=CH.spells[i];if(!sp)return;const note=again?'':spend(sp);if(!again)afterSpend();const name=sp.n||'Spell';
+  if(sp.kind==='attack'){mode=mode||ADV;const x=R(20),y=R(20);const nat=mode==='adv'?Math.max(x,y):mode==='dis'?Math.min(x,y):x;const bonus=spAtk(sp);const crit=nat===20;
+    showRoll({label:name+' · spell attack'+note,bonus,mode,d20:true,nat,total:nat+bonus,re:m=>castSpell(i,m,true),dmgs:sp.dmg?[{l:'',f:()=>spellDmg(i,crit)}]:null,detail:(mode==='norm'?`d20 (${x})`:`d20 (${x}, ${y}) → ${nat}`)+` ${sgn(bonus)}`});return;}
+  if(sp.kind==='save'||sp.kind==='auto'){if(sp.dmg)return spellDmg(i,false,note);return toastMsg(`${name}: DC ${spDC(sp)} ${sp.saveSt} save${note}`);}
+  if(sp.kind==='heal'){const r=rollTerms(sp.dmg||'0');const m=spMod(sp);const t=Math.max(0,r.t+m);
+    showRoll({label:name+' · healing'+note,mode:'norm',d20:false,nat:0,total:t,detail:`${r.d}${m?' '+sgn(m)+' mod':''}`,btns:[{l:`💚 Heal ${esc(CH.name||'me')} +${t}`,c:'',f:()=>{healHp(t);$('#roll').classList.remove('on');}}]});return;}
+  if(sp.dmg){const r=rollTerms(sp.dmg);const m=spMod(sp);return showRoll({label:name+note,mode:'norm',d20:false,nat:0,total:r.t+m,detail:`${r.d}${m?' '+sgn(m):''}`});}
+  toastMsg(`✨ ${name} cast${note}`);}
+function spellDmg(i,crit,note=''){const sp=CH.spells[i];const r=rollTerms(sp.dmg,crit);const m=spMod(sp);const t=Math.max(0,r.t+m);
+  const pre=sp.kind==='save'?`DC ${spDC(sp)} ${sp.saveSt} save · `:'';
+  showRoll({label:(sp.n||'Spell')+' · damage'+(crit?' (CRIT!)':'')+note,mode:'norm',d20:false,nat:0,total:t,detail:`${pre}${r.d}${m?' '+sgn(m)+' mod':''}${sp.type?' · '+sp.type:''}${sp.kind==='save'?` · half on save: ${Math.floor(t/2)}`:''}`});}
+function addSpell(p){const sp=newSpell();if(p)Object.assign(sp,{n:p[0],e:p[1],lvl:p[2],kind:p[3],saveSt:p[4]||'DEX',dmg:p[5],type:p[6],addMod:p[7],range:p[8],notes:p[9]});else OPEN.add(sp.id);
+  CH.spells.push(sp);save();closeModal();TAB='combat';render();setTimeout(()=>{const els=document.querySelectorAll('.spl');els.length&&els[els.length-1].scrollIntoView({behavior:'smooth',block:'center'});},60);}
+function openSpellPicker(){const list=q=>[0,1].map(l=>{const f=SPELLS.filter(s=>s[2]===l&&(!q||s[0].toLowerCase().includes(q)));return f.length?`<h3 style="margin:14px 0 4px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan)">${l?'Level 1':'Cantrips'}</h3>`+f.map(s=>`<button class="tag" style="width:100%;border:none;text-align:left" ${A(()=>addSpell(s),'m')}><span style="font-size:22px">${s[1]}</span><span style="flex:1"><b>${s[0]}</b><small style="display:block;color:var(--dim)">${KINDS[s[3]][1]}${s[3]==='save'?' ('+s[4]+')':''}${s[5]?' · '+s[5]+(s[7]?'+mod':''):''} ${s[6]}${s[8]?' · '+s[8]+(/^\d+$/.test(s[8])?' m':''):''}</small></span></button>`).join(''):'';}).join('');
+  openModal(`<h2>✨ Add a spell</h2><button class="btn gold" style="width:100%" ${A(()=>addSpell(null),'m')}>✏️ Custom spell / song / feature…</button><input class="in" id="sq" placeholder="Search common spells…" style="margin-top:10px"><div id="sl">${list('')}</div><div class="empty">Ask your DM what your spells actually do. These are just starting points.</div>`);
+  $('#sq').oninput=e=>{$('#sl').innerHTML=list(e.target.value.trim().toLowerCase());};}
+function spellCard(sp,i){if(!sp.id)sp.id=uid();const open=OPEN.has(sp.id);const K=KINDS[sp.kind]||KINDS.utility;
+  const sub=[LVLN(sp.lvl),K[1]+(sp.kind==='save'?` (${sp.saveSt})`:''),sp.type,sp.range?sp.range+(/^\d+(\.\d+)?$/.test(sp.range)?' m':''):'',sp.st&&sp.st!==CH.spellSt?'uses '+sp.st:''].filter(Boolean).join(' · ');
+  const f=(k,ph)=>`<input class="sel grow" data-k="spells.${i}.${k}" value="${esc(sp[k])}" placeholder="${ph}">`;
+  let btns='';
+  if(sp.kind==='attack')btns=`<button class="btn hot" ${A(()=>castSpell(i))}>🎯 ${sgn(spAtk(sp))}</button>${sp.dmg?`<button class="btn red" ${A(()=>spellDmg(i,false))}>💥 ${esc(spDmgStr(sp))}</button>`:''}`;
+  else if(sp.kind==='save')btns=`<button class="btn hot" ${A(()=>castSpell(i))}>🛡️ DC ${spDC(sp)} ${sp.saveSt}</button>${sp.dmg?`<button class="btn red" ${A(()=>castSpell(i))}>💥 ${esc(spDmgStr(sp))}</button>`:''}`;
+  else if(sp.kind==='auto')btns=`<button class="btn red" ${A(()=>castSpell(i))}>💥 ${esc(spDmgStr(sp))||'Cast'}</button>`;
+  else if(sp.kind==='heal')btns=`<button class="btn" style="background:#15402a;border-color:#256a45" ${A(()=>castSpell(i))}>💚 ${esc(spDmgStr(sp))||'Heal'}</button>`;
+  else btns=`<button class="btn hot" ${A(()=>castSpell(i))}>✨ Cast${sp.dmg?' · '+esc(spDmgStr(sp)):''}</button>`;
+  const cols=(btns.match(/<button/g)||[]).length;
+  return `<div class="item spl" style="${sp.prep===false?'opacity:.5':''}"><div class="top"><span style="font-size:26px;width:34px;text-align:center">${esc(sp.e||'✨')}</span><div style="flex:1;min-width:0"><b style="font-size:16px">${esc(sp.n||'Unnamed spell')}</b><small style="display:block;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sub)}</small></div>
+    <button class="star ${sp.prep!==false?'on':''}" title="Prepared" ${A(()=>{sp.prep=sp.prep===false;save();render();})}>⭐</button>
+    <button class="btn" style="padding:6px 10px" ${A(()=>{open?OPEN.delete(sp.id):OPEN.add(sp.id);render();})}>${open?'✓ Done':'✏️'}</button></div>
+    <div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:6px;margin:8px 0 2px">${btns}</div>
+    ${+sp.max>0?`<div class="row" style="margin-top:6px"><div class="pips grow" style="margin:0">${Array.from({length:+sp.max},(_,k)=>`<button class="pip ${k<(sp.used||0)?'on':''}" ${A(()=>{sp.used=k<(sp.used||0)?k:k+1;save();render();})}></button>`).join('')}</div><small style="color:var(--dim)">${sp.max-(sp.used||0)}/${sp.max} · ${{short:'☕ short rest',long:'🛌 long rest',none:'manual'}[sp.reset||'long']}</small></div>`:''}
+    ${!open&&sp.notes?`<div style="font-size:13px;color:var(--dim);margin-top:6px">📝 ${esc(sp.notes)}</div>`:''}
+    ${open?`<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:flex;flex-direction:column;gap:6px">
+      <div class="row" style="gap:6px"><input class="sel" style="width:52px;text-align:center" data-k="spells.${i}.e" value="${esc(sp.e)}" maxlength="4">${f('n','Name')}</div>
+      <div class="seg">${Object.entries(KINDS).map(([k,[e,l]])=>`<button class="${sp.kind===k?'on':''}" ${A(()=>{sp.kind=k;save();render();})}>${e}<br><span style="font-size:10px">${l.replace('Auto-hit damage','Auto-hit').replace('Saving throw','Save').replace('Spell attack','Attack')}</span></button>`).join('')}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <label class="f">Level<br><select class="sel" data-k="spells.${i}.lvl" onchange="render()">${[0,1,2,3,4,5,6,7,8,9].map(l=>`<option value="${l}" ${+sp.lvl===l?'selected':''}>${LVLN(l)}</option>`).join('')}</select></label>
+        <label class="f">Cast with<br><select class="sel" data-k="spells.${i}.st" onchange="render()"><option value="" ${!sp.st?'selected':''}>Spellcasting (${CH.spellSt})</option>${['STR','DEX','CON','INT','WIS','CHA'].map(k=>`<option ${sp.st===k?'selected':''}>${k}</option>`).join('')}</select></label>
+        ${sp.kind==='save'?`<label class="f">Target saves<br><select class="sel" data-k="spells.${i}.saveSt" onchange="render()">${['STR','DEX','CON','INT','WIS','CHA'].map(k=>`<option ${sp.saveSt===k?'selected':''}>${k}</option>`).join('')}</select></label>`:''}</div>
+      <div class="row" style="gap:6px"><label class="f grow">${sp.kind==='heal'?'Healing dice':'Damage / effect dice'}<input class="sel" style="width:100%" data-k="spells.${i}.dmg" value="${esc(sp.dmg)}" placeholder="e.g. 2d4"></label><label class="f grow">Damage type<input class="sel" style="width:100%" data-k="spells.${i}.type" value="${esc(sp.type)}" placeholder="psychic…"></label></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="chip ${sp.addMod?'on2':''}" ${A(()=>{sp.addMod=!sp.addMod;save();render();})}>${sp.addMod?'✓ ':''}Add ${spSt(sp)} mod to dice</button><label class="f" style="display:flex;align-items:center;gap:4px">extra bonus<input class="sel" style="width:48px;text-align:center" type="number" inputmode="numeric" data-k="spells.${i}.b" value="${esc(sp.b||0)}"></label></div>
+      <div class="row" style="gap:6px">${f('range','Range in m (or touch/self)')}</div>
+      <div class="row" style="gap:6px">${f('notes','Notes / what it does')}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;color:var(--dim)">Own uses (instead of slots)</span><div class="qty"><button ${A(()=>{sp.max=Math.max(0,(+sp.max||0)-1);sp.used=Math.min(sp.used||0,sp.max);save();render();})}>−</button><span>${+sp.max||0}</span><button ${A(()=>{sp.max=Math.min(20,(+sp.max||0)+1);save();render();})}>+</button></div>
+        ${+sp.max>0?`<button class="chip" ${A(()=>{sp.reset={short:'long',long:'none',none:'short'}[sp.reset||'long'];save();render();})}>${{short:'☕ short rest',long:'🛌 long rest',none:'∞ manual'}[sp.reset||'long']}</button>`:''}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <button class="chip" ${A(()=>{if(i>0){CH.spells.splice(i-1,0,CH.spells.splice(i,1)[0]);save();render();}})}>↑ Up</button>
+        <button class="chip" ${A(()=>{if(i<CH.spells.length-1){CH.spells.splice(i+1,0,CH.spells.splice(i,1)[0]);save();render();}})}>↓ Down</button>
+        <button class="chip" ${A(()=>{const c=JSON.parse(JSON.stringify(sp));c.id=uid();c.n+=' (copy)';CH.spells.splice(i+1,0,c);save();render();})}>⧉ Copy</button>
+        <button class="chip" ${A(()=>{const a={id:uid(),n:sp.n,e:sp.e,st:spSt(sp),prof:true,b:+sp.b||0,dmg:sp.dmg||'1',type:sp.type,addMod:!!sp.addMod,props:'spell',vers:'',range:sp.range,ammo:null,notes:sp.notes};CH.atk.push(a);CH.spells.splice(i,1);save();render();toastMsg('Moved to Attacks.');})}>⚔️ Move to attacks</button>
+        <button class="chip on" style="margin-left:auto" ${A(()=>{if(confirm('Delete '+(sp.n||'this spell')+'?')){CH.spells.splice(i,1);save();render();}})}>🗑 Delete</button></div>
+    </div>`:''}</div>`;}
+function openSlots(){const row=l=>{const s=CH.slots[l]||{max:0,used:0};return `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><b>Level ${l}</b><div class="qty"><button ${A(()=>{CH.slots[l]={max:Math.max(0,(+s.max||0)-1),used:Math.min(s.used||0,Math.max(0,(+s.max||0)-1))};save();openSlots();render();},'m')}>−</button><span>${+s.max||0}</span><button ${A(()=>{CH.slots[l]={max:Math.min(9,(+s.max||0)+1),used:s.used||0};save();openSlots();render();},'m')}>+</button></div></div>`;};
+  openModal(`<h2>⚙️ Spell slots</h2><div class="empty" style="text-align:left">How many slots per level you have (ask your DM). Leveled spells use them up; a long rest refills them. Leave all at 0 if you don't track slots.</div>${[1,2,3,4,5,6,7,8,9].map(row).join('')}<button class="btn hot w" ${A(closeModal,'m')}>Done</button>`);}
+function spellsCard(){const c=CH;const lv=[...new Set(c.spells.map(s=>+s.lvl||0))].sort((a,b)=>a-b);const tracked=[1,2,3,4,5,6,7,8,9].filter(l=>c.slots[l]&&+c.slots[l].max>0);
+  return `<div class="card"><h3>✨ Spells <button class="btn gold" style="padding:5px 10px" ${A(openSpellPicker)}>+ Add</button></h3>
+  <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><select class="sel" data-k="spellSt" onchange="render()">${['INT','WIS','CHA'].map(k=>`<option ${CH.spellSt===k?'selected':''}>${k}</option>`).join('')}</select>
+    <div class="mini grow" style="padding:5px"><div class="l">SAVE DC</div><div class="v" style="font-size:19px" data-d="dc">${spellDC()}</div></div><div class="mini grow" style="padding:5px" ${A(()=>check('Spell attack',spellAtk()))}><div class="l">SPELL ATK 🎲</div><div class="v" style="font-size:19px" data-d="satk">${sgn(spellAtk())}</div></div>
+    <button class="btn" style="padding:8px" ${A(openSlots)}>⚙️ Slots</button></div>
+  ${tracked.length?`<div class="item" style="padding:6px 10px">${tracked.map(l=>{const s=c.slots[l];return `<div class="row" style="gap:8px"><small style="width:30px;color:var(--dim);font-weight:800">L${l}</small><div class="pips grow" style="margin:3px 0">${Array.from({length:+s.max},(_,k)=>`<button class="pip ${k<(+s.max-(s.used||0))?'on':''}" ${A(()=>{const left=+s.max-(s.used||0);s.used=+s.max-(k<left?k:k+1);save();render();})}></button>`).join('')}</div><small style="color:var(--dim)">${+s.max-(s.used||0)}/${s.max}</small></div>`;}).join('')}</div>`:''}
+  ${lv.map(l=>`<h3 style="margin:12px 0 2px;font-size:11px">${l?'Level '+l:'Cantrips'}</h3>`+c.spells.map((s,i)=>(+s.lvl||0)===l?spellCard(s,i):'').join('')).join('')||'<div class="empty">No spells yet.</div>'}
+  <div class="empty" style="text-align:left">⭐ = prepared. Spells with their own uses tick those off; other leveled spells use a slot (if you track slots).</div></div>`;}
 function tabCombat(){const c=CH,hpPct=clamp(c.hp.cur/(+c.hp.max||1)*100,0,100);
   return `<div class="grid4" style="margin-bottom:12px">
     <div class="mini"><div class="l">HP</div><div class="v" style="color:${hpPct<=25?'var(--red)':'var(--ink)'}">${c.hp.cur}<span style="font-size:13px;color:var(--dim)">/${esc(c.hp.max)}</span></div></div>
@@ -381,8 +485,7 @@ function tabCombat(){const c=CH,hpPct=clamp(c.hp.cur/(+c.hp.max||1)*100,0,100);
   <div class="card"><h3>⚔️ Attacks <button class="btn gold" style="padding:5px 10px" ${A(openWeaponPicker)}>+ Add</button></h3>
     ${c.atk.map(attackCard).join('')||'<div class="empty">No attacks. Pacifist run?</div>'}
     <div class="empty" style="text-align:left">🎯 rolls to hit, then offers damage (a natural 20 doubles the dice). 💥 rolls damage directly.</div></div>
-  <div class="card"><h3>✨ Spellcasting</h3><div class="row" style="gap:8px;flex-wrap:wrap"><select class="sel" data-k="spellSt">${['INT','WIS','CHA'].map(k=>`<option ${CH.spellSt===k?'selected':''}>${k}</option>`).join('')}</select>
-    <div class="mini grow"><div class="l">SAVE DC</div><div class="v" data-d="dc">${spellDC()}</div></div><div class="mini grow" ${A(()=>check('Spell attack',spellAtk()))}><div class="l">SPELL ATK 🎲</div><div class="v" data-d="satk">${sgn(spellAtk())}</div></div></div></div>`;}
+  ${spellsCard()}`;}
 function tabSkills(){const c=CH;
   return `<div class="card"><h3>Saving Throws</h3>${STATS.map(s=>`<div class="skill"><button class="dot ${c.saves[s]?'p1':''}" ${A(()=>{CH.saves[s]=!CH.saves[s];save();render();})}></button><div class="n" ${A(()=>check(STATN[s]+' save',saveB(s)))}>${STATN[s]}</div><div class="b" ${A(()=>check(STATN[s]+' save',saveB(s)))}>${sgn(saveB(s))}</div></div>`).join('')}</div>
   <div class="card"><h3>Skills <span style="color:var(--dim);letter-spacing:0;text-transform:none;font-weight:600">● prof · ★ expertise</span></h3>${SKILLS.map(sk=>{const p=c.skills[sk[0]]||0;return `<div class="skill"><button class="dot p${p}" ${A(()=>{CH.skills[sk[0]]=((CH.skills[sk[0]]||0)+1)%3;save();render();})}>${p===2?'★':''}</button><div class="n" ${A(()=>check(sk[0],skillB(sk)))}>${sk[0]}<small>${sk[1]}</small></div><div class="b" ${A(()=>check(sk[0],skillB(sk)))}>${sgn(skillB(sk))}</div></div>`;}).join('')}
