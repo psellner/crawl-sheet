@@ -73,6 +73,8 @@ textarea.in{min-height:55vh;resize:vertical;line-height:1.45}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{padding:6px 10px;border-radius:999px;border:2px solid var(--line);background:var(--bg);font-size:13px;font-weight:700}
 .chip.on{border-color:var(--red);background:#3a1520;color:#ffb3bd}
+.chip.on2{border-color:var(--cyan);background:#10303a;color:var(--cyan)}
+.sel{border:2px solid var(--line);background:var(--bg);border-radius:9px;padding:6px 8px;font-size:15px;color:var(--ink);font-weight:700;min-width:0}
 .skill{display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid var(--line)}
 .skill:last-child{border:none}
 .dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--dim);flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;background:none;padding:0}
@@ -190,7 +192,7 @@ const TIERS={bronze:['🥉','Bronze'],silver:['🥈','Silver'],gold:['🥇','Gol
 const ANNOUNCE=['Congratulations, Crawler!','New achievement!','The viewers are thrilled.','Well, well, well.','Our sponsors have taken notice.'];
 const blank=()=>({id:uid(),name:'New Crawler',age:'',occupation:'',cls:'',race:'',level:1,xp:0,hp:{cur:10,max:10,temp:0},ac:10,speed:30,initBonus:0,
   st:{STR:10,DEX:10,CON:10,INT:10,WIS:10,CHA:10},saves:{},skills:{},hobbies:[],perks:[],flaws:[],conds:[],exh:0,death:{s:0,f:0},
-  gold:0,inv:[],abil:[],views:0,followers:0,favorites:0,ach:[],boxes:[],notes:'',rolls:[]});
+  gold:0,inv:[],abil:[],atk:[{n:'Unarmed Strike',st:'STR',prof:true,b:0,dmg:'1',type:'bludgeoning',addMod:true}],spellSt:'INT',views:0,followers:0,favorites:0,ach:[],boxes:[],notes:'',rolls:[]});
 const arnold=()=>Object.assign(blank(),{name:'Arnold',age:70,occupation:'Frisör',hp:{cur:1,max:1,temp:0},ac:11,
   st:{STR:10,DEX:12,CON:10,INT:14,WIS:10,CHA:10},hobbies:['Briefmarken sammeln'],perks:['Rabattsammler'],flaws:['Demenz']});
 
@@ -213,11 +215,15 @@ const smod=s=>mod(CH.st[s]);
 const saveB=s=>smod(s)+(CH.saves[s]?prof():0);
 const skillB=([n,s])=>smod(s)+(CH.skills[n]||0)*prof();
 const initB=()=>smod('DEX')+(+CH.initBonus||0);
+const atkMod=a=>a.st==='FIN'?Math.max(smod('STR'),smod('DEX')):a.st==='NONE'?0:smod(a.st);
+const atkBonus=a=>atkMod(a)+(a.prof?prof():0)+(+a.b||0);
+const dmgStr=a=>{const m=a.addMod!==false?atkMod(a):0;return (a.dmg||'0')+(m?sgn(m):'');};
+const spellAtk=()=>smod(CH.spellSt||'INT')+prof(), spellDC=()=>8+spellAtk();
 
 // ---------- binding ----------
 function setPath(o,path,v){const ks=path.split('.');let t=o;for(let i=0;i<ks.length-1;i++)t=t[ks[i]];t[ks[ks.length-1]]=v;}
 document.addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;let v=el.value;if(el.type==='number'){if(v===''||isNaN(+v))return;v=+v;}setPath(CH,k,v);save();live();});
-const DER={mod:s=>sgn(smod(s)),init:()=>sgn(initB()),prof:()=>sgn(prof()),hpmax:()=>'/ '+CH.hp.max};
+const DER={mod:s=>sgn(smod(s)),init:()=>sgn(initB()),prof:()=>sgn(prof()),hpmax:()=>'/ '+CH.hp.max,atk:i=>'🎯 '+sgn(atkBonus(CH.atk[i])),dmg:i=>'💥 '+dmgStr(CH.atk[i]),dc:()=>spellDC(),satk:()=>sgn(spellAtk())};
 function live(){$('#hWho').innerHTML=headerHtml();document.querySelectorAll('[data-d]').forEach(el=>{const [f,a]=el.dataset.d.split(':');el.textContent=DER[f](a);});const bar=$('#hpbar');if(bar)bar.style.width=clamp(CH.hp.cur/(+CH.hp.max||1)*100,0,100)+'%';}
 function headerHtml(){return `${esc(CH.name)||'Unnamed'}<span class="sub">Lvl ${esc(CH.level)} ${esc(CH.cls)}${CH.occupation?' · '+esc(CH.occupation):''}${CH.age?' · '+esc(CH.age)+' yrs':''}</span>`;}
 
@@ -227,13 +233,24 @@ function showRoll(r){const el=$('#roll');clearTimeout(rollT);
   const cls=r.nat===20?'crit':r.nat===1?'fail':'';
   const msg=r.nat===20?'NATURAL 20! The crowd goes wild!':r.nat===1?'Natural 1. That’s going in the blooper reel.':'';
   el.innerHTML=`<div class="rc ${cls}"><div class="lbl">${esc(r.label)}${r.mode!=='norm'?' · '+(r.mode==='adv'?'Advantage':'Disadvantage'):''}</div><div class="tot">🎲 ${r.total}</div><div class="det">${esc(r.detail)}</div>${msg?`<div class="msg">${msg}</div>`:''}
-  ${r.d20?`<div class="row" style="margin-top:8px"><button class="btn grow" ${A(()=>check(r.label,r.bonus,'adv'),'r')}>↻ Adv</button><button class="btn grow" ${A(()=>check(r.label,r.bonus,'dis'),'r')}>↻ Dis</button><button class="btn grow" ${A(()=>check(r.label,r.bonus,'norm'),'r')}>↻ Again</button></div>`:''}</div>`;
-  el.classList.add('on');rollT=setTimeout(()=>el.classList.remove('on'),r.d20?6000:4500);
+  ${r.dmg?`<button class="btn ${r.nat===20?'gold':'red'}" style="width:100%;margin-top:8px" ${A(r.dmg,'r')}>💥 ${r.nat===20?'Roll CRIT damage (dice ×2)':'Roll damage'}</button>`:''}
+  ${r.d20?`<div class="row" style="margin-top:8px"><button class="btn grow" ${A(()=>r.re('adv'),'r')}>↻ Adv</button><button class="btn grow" ${A(()=>r.re('dis'),'r')}>↻ Dis</button><button class="btn grow" ${A(()=>r.re('norm'),'r')}>↻ Again</button></div>`:''}</div>`;
+  el.classList.add('on');rollT=setTimeout(()=>el.classList.remove('on'),r.dmg?9000:r.d20?6000:4500);
   CH.rolls.unshift({l:r.label,t:r.total,d:r.detail,at:Date.now()});CH.rolls.length=Math.min(CH.rolls.length,40);save();
   if(navigator.vibrate)navigator.vibrate(r.nat===20?[30,40,30]:20);}
 $('#roll').addEventListener('click',e=>{if(!e.target.closest('button'))$('#roll').classList.remove('on');});
 function check(label,bonus,mode){mode=mode||ADV;const a=R(20),b=R(20);const nat=mode==='adv'?Math.max(a,b):mode==='dis'?Math.min(a,b):a;
-  showRoll({label,bonus,mode,d20:true,nat,total:nat+bonus,detail:(mode==='norm'?`d20 (${a})`:`d20 (${a}, ${b}) → ${nat}`)+` ${sgn(bonus)}`});}
+  showRoll({label,bonus,mode,d20:true,nat,re:m=>check(label,bonus,m),total:nat+bonus,detail:(mode==='norm'?`d20 (${a})`:`d20 (${a}, ${b}) → ${nat}`)+` ${sgn(bonus)}`});}
+function rollTerms(f,crit){const terms=String(f||'').replace(/\s/g,'').match(/[+-]?[^+-]+/g)||[];let t=0;const parts=[];
+  for(const term of terms){const sign=term[0]==='-'?-1:1,body=term.replace(/^[+-]/,'');const m=body.match(/^(\d*)d(\d+)$/i);
+    if(m){const n=clamp((+m[1]||1)*(crit?2:1),1,100),sd=clamp(+m[2],2,1000);const rs=Array.from({length:n},()=>R(sd));t+=sign*rs.reduce((x,y)=>x+y,0);parts.push(`${sign<0?'−':''}${n}d${sd}[${rs.join(',')}]`);}
+    else if(body!==''&&!isNaN(+body)){t+=sign*+body;parts.push(sgn(sign*+body));}}
+  return {t,d:parts.join(' ')};}
+function attack(i,mode){const a=CH.atk[i];if(!a)return;mode=mode||ADV;const x=R(20),y=R(20);const nat=mode==='adv'?Math.max(x,y):mode==='dis'?Math.min(x,y):x;const bonus=atkBonus(a);
+  showRoll({label:(a.n||'Attack')+' · to hit',bonus,mode,d20:true,nat,total:nat+bonus,re:m=>attack(i,m),dmg:()=>damage(i,nat===20),
+    detail:(mode==='norm'?`d20 (${x})`:`d20 (${x}, ${y}) → ${nat}`)+` ${sgn(bonus)}`});}
+function damage(i,crit){const a=CH.atk[i];if(!a)return;const r=rollTerms(a.dmg,crit);const m=a.addMod!==false?atkMod(a):0;const total=Math.max(0,r.t+m);
+  showRoll({label:(a.n||'Attack')+' · damage'+(crit?' (CRIT!)':''),mode:'norm',d20:false,nat:0,total,detail:`${r.d||'0'}${m?' '+sgn(m)+' mod':''}${a.type?' · '+a.type:''}`});}
 function rollFormula(f,label){const m=String(f).replace(/\s/g,'').toLowerCase().match(/^(\d*)d(\d+)([+-]\d+)?$/);if(!m){toastMsg('Use a format like 2d6+3');return;}
   const n=clamp(+m[1]||1,1,50),s=clamp(+m[2],2,1000),b=+(m[3]||0);const rs=Array.from({length:n},()=>R(s));const t=rs.reduce((x,y)=>x+y,0)+b;
   if(n===1&&s===20)return check(label||'d20',b);
@@ -302,6 +319,16 @@ function tabSheet(){const c=CH,hpPct=clamp(c.hp.cur/(+c.hp.max||1)*100,0,100);
     <div class="mini" ${A(()=>check('Initiative',initB()))}><div class="l">INIT 🎲</div><div class="v" data-d="init">${sgn(initB())}</div></div>
     <div class="mini"><div class="l">SPEED</div><input type="number" inputmode="numeric" data-k="speed" value="${esc(c.speed)}"></div>
     <div class="mini"><div class="l">PROF</div><div class="v" data-d="prof">${sgn(prof())}</div></div>
+  </div>
+  <div class="card"><h3>⚔️ Attacks <button class="btn gold" style="padding:5px 10px" ${A(()=>{CH.atk.push({n:'',st:'FIN',prof:true,b:0,dmg:'1d6',type:'',addMod:true});save();render();setTimeout(()=>{const a=document.querySelectorAll('.atk .nm');a[a.length-1]&&a[a.length-1].focus();},50);})}>+ Add</button></h3>
+    ${c.atk.map((a,i)=>`<div class="item atk"><div class="top"><input class="nm" data-k="atk.${i}.n" value="${esc(a.n)}" placeholder="Weapon / attack"></div>
+      <div class="grid2" style="margin:6px 0"><button class="btn hot" data-d="atk:${i}" ${A(()=>attack(i))}>🎯 ${sgn(atkBonus(a))}</button><button class="btn red" data-d="dmg:${i}" ${A(()=>damage(i,false))}>💥 ${esc(dmgStr(a))}</button></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><select class="sel" data-k="atk.${i}.st">${[['STR','STR'],['DEX','DEX'],['FIN','Finesse'],['INT','INT'],['WIS','WIS'],['CHA','CHA'],['NONE','none']].map(([k,l])=>`<option value="${k}" ${a.st===k?'selected':''}>${l}</option>`).join('')}</select>
+        <button class="chip ${a.prof?'on2':''}" ${A(()=>{a.prof=!a.prof;save();render();})}>${a.prof?'✓ ':''}Prof</button>
+        <button class="chip ${a.addMod!==false?'on2':''}" ${A(()=>{a.addMod=a.addMod===false;save();render();})}>${a.addMod!==false?'✓ ':''}+mod dmg</button>
+        <label class="f" style="display:flex;align-items:center;gap:4px">bonus<input class="sel" style="width:48px;text-align:center" type="number" inputmode="numeric" data-k="atk.${i}.b" value="${esc(a.b||0)}"></label></div>
+      <div class="row" style="gap:6px;margin-top:6px"><input class="sel grow" data-k="atk.${i}.dmg" value="${esc(a.dmg)}" placeholder="Damage dice, e.g. 1d8"><input class="sel grow" data-k="atk.${i}.type" value="${esc(a.type)}" placeholder="Type (slashing…)"><button class="star on" style="font-size:16px" ${A(()=>{if(confirm('Delete this attack?')){CH.atk.splice(i,1);save();render();}})}>✕</button></div></div>`).join('')||'<div class="empty">No attacks. Pacifist run?</div>'}
+    <div class="row" style="margin-top:10px;font-size:13px;color:var(--dim);gap:6px;flex-wrap:wrap">✨ Spellcasting <select class="sel" data-k="spellSt">${['INT','WIS','CHA'].map(k=>`<option ${CH.spellSt===k?'selected':''}>${k}</option>`).join('')}</select> Save DC <b style="color:var(--ink)" data-d="dc">${spellDC()}</b> · Spell attack <b class="chip" style="color:var(--ink)" data-d="satk" ${A(()=>check('Spell attack',spellAtk()))}>${sgn(spellAtk())}</b></div>
   </div>
   <div class="card"><h3>Ability Scores <span style="color:var(--dim);letter-spacing:0;text-transform:none;font-weight:600">tap to roll</span></h3>
     <div class="grid3">${STATS.map(s=>`<div class="stat" ${A(el=>{check(STATN[s]+' check',smod(s));})}><div class="l">${s}</div><div class="mod" data-d="mod:${s}">${sgn(smod(s))}</div><input type="number" inputmode="numeric" data-k="st.${s}" value="${esc(c.st[s])}" onclick="event.stopPropagation()"></div>`).join('')}</div>
